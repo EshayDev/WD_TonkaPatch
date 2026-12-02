@@ -2,7 +2,7 @@
 
 **TonkaPatch** is an ASI plugin for Watch_Dogs (2014) that can:
 
-- Reduce the splash screen wait and remove hardware-detection flicker.
+- Reduce the splash screen wait and remove hardware detection flicker.
 - Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
 - Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
@@ -12,10 +12,10 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Remove mouse acceleration and camera turn-speed limits.
-- Use the game's original menu cursor without frame-rate lag.
-- Disable magnetic aim assist.
+- Use the original menu cursor without framerate lag.
+- Disable the magnetic aim assist.
 - Reduce texture streaming stutter.
-- Optionally use more CPU cores for the engine's frame jobs.
+- Use more CPU cores for the engine's frame jobs.
 
 ## Configuration
 
@@ -38,7 +38,7 @@ cmake --build --preset windows-x64-release
 - [Lyall](https://codeberg.org/Lyall) for [WatchDogsFix](https://codeberg.org/Lyall/WatchDogsFix).
 - [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
-- [Gibbed](https://github.com/gibbed) for [Disrupt archive format research](https://github.com/gibbed/Gibbed.Disrupt).
+- [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
