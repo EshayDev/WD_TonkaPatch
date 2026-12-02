@@ -12,6 +12,7 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Remove mouse acceleration and camera turn-speed limits.
+- Use the Windows cursor in menus, so it no longer lags with the frame rate.
 - Disable magnetic aim assist.
 - Reduce texture streaming stutter.
 - Optionally use more CPU cores for the engine's frame jobs.
