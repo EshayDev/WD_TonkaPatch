@@ -7,6 +7,7 @@
 #include <combaseapi.h>
 #include <format>
 #include <intrin.h>
+#include <mmdeviceapi.h>
 #include <mmreg.h>
 #include <mutex>
 #include <string>
@@ -20,6 +21,7 @@
 
 #include "logger.hpp" // IWYU pragma: keep
 
+#include "early/digital_audio.hpp"
 #include "early/early.hpp"
 #include "early/upmix.hpp"
 
@@ -873,6 +875,16 @@ namespace early {
             REFCLSID clsid, LPUNKNOWN outer, DWORD ctx, REFIID iid, LPVOID *out) -> HRESULT {
             void      *ret = _ReturnAddress();
             const auto hr  = g_co_create.unsafe_call<HRESULT>(&clsid, outer, ctx, &iid, out);
+            if (xaudio_state().options.digital && SUCCEEDED(hr) && out != nullptr &&
+                *out != nullptr && IsEqualGUID(clsid, __uuidof(MMDeviceEnumerator))) {
+                IMMDeviceEnumerator *enumerator = nullptr;
+                if (SUCCEEDED(static_cast<IUnknown *>(*out)->QueryInterface(
+                        __uuidof(IMMDeviceEnumerator),
+                        reinterpret_cast<void **>(&enumerator)))) {
+                    digital_audio::observe_enumerator(enumerator);
+                    enumerator->Release();
+                }
+            }
             const bool xa2 = IsEqualGUID(clsid, clsid_xaudio2_27) ||
                              IsEqualGUID(clsid, clsid_xaudio2_27_debug);
             if (!xa2) {
@@ -898,7 +910,7 @@ namespace early {
     void install_xaudio(const XAudioOptions &options) {
         auto &st   = xaudio_state();
         st.options = options;
-        if (!options.diagnostics && !options.surround) {
+        if (!options.diagnostics && !options.surround && !options.digital) {
             return;
         }
         auto *combase = GetModuleHandleW(L"combase.dll");

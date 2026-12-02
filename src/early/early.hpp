@@ -45,6 +45,7 @@ namespace early {
     struct XAudioOptions {
         bool       diagnostics = false; // [Audio Diagnostics] Enabled
         bool       surround    = false; // [Surround Output] Enabled
+        bool       digital     = false; // [Digital Audio] Enabled
         Surround71 surround_71 = Surround71::side;
     };
 
@@ -52,6 +53,8 @@ namespace early {
         XAudioOptions              options;
         bool                       armed = false;
         std::atomic<std::uint32_t> instances {0};
+        std::atomic<bool>          digital_armed {false};
+        std::atomic<std::uint32_t> digital_formats {0};
         // The game's main mastering voice, once opened at the device's width.
         std::atomic<std::uint32_t> widened_channels {0};
         std::atomic<std::uint32_t> widened_mask {0};

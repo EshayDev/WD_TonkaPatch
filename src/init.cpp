@@ -251,6 +251,7 @@ namespace init {
         early::XAudioOptions audio;
         audio.diagnostics = get_bool("Audio Diagnostics", "Enabled", "false");
         audio.surround    = get_bool("Surround Output", "Enabled", "true");
+        audio.digital     = get_bool("Digital Audio", "Enabled", "true");
         auto mode         = value("Surround Output", "Surround71", "Side");
         for (auto &c : mode) {
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));

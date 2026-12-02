@@ -17,6 +17,7 @@ namespace hooks {
     using AllHooks = hook_list<game::SystemDetectionHook,
                                game::AudioDiagnosticsHook,
                                game::SurroundOutputHook,
+                               game::DigitalAudioHook,
                                game::FlipModelHook,
                                game::DlaaHook,
                                game::UltrawideHook,

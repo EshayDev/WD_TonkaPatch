@@ -4,6 +4,7 @@
 
 - Reduce the splash screen wait and remove hardware-detection flicker.
 - Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
+- Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
 - Replace TXAA with NVIDIA DLAA.
 - Correct ultrawide FOV and related HUD positioning.
@@ -31,6 +32,7 @@ cmake --build --preset windows-x64-release
 
 - [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
 - [Sergioba99](https://github.com/Sergioba99) for [WDForceStereo](https://github.com/Sergioba99/WDForceStereo).
+- [JG7834](https://github.com/JG7834) for [WDAudioFix](https://github.com/JG7834/WD-Proper-Audio-Fix).
 - [Lyall](https://codeberg.org/Lyall) for [WatchDogsFix](https://codeberg.org/Lyall/WatchDogsFix).
 - [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).

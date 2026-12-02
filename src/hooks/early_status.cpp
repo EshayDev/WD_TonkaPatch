@@ -9,6 +9,19 @@
 #include "sysdetect/gear.hpp"
 
 namespace hooks {
+    auto HookTraits<game::DigitalAudioHook>::install(const Addrs & /*addrs*/) -> bool {
+        const auto &state = early::xaudio_state();
+        if (!state.armed) {
+            log::get()->error("DigitalAudio: could not hook CoCreateInstance");
+            return false;
+        }
+        log::get()->info(
+            "DigitalAudio: digital-output compatibility enabled, WASAPI hooks {}, {} formats corrected",
+            state.digital_armed.load() ? "armed" : "awaiting endpoint enumeration",
+            state.digital_formats.load());
+        return true;
+    }
+
     auto HookTraits<game::SystemDetectionHook>::install(const Addrs & /*addrs*/) -> bool {
         const auto &st = early::system_detection_state();
         if (!st.configured) {

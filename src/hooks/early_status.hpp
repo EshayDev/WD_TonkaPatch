@@ -17,9 +17,22 @@ namespace game {
     struct SystemDetectionHook {};
     struct AudioDiagnosticsHook {};
     struct SurroundOutputHook {};
+    struct DigitalAudioHook {};
 } // namespace game
 
 namespace hooks {
+    template<>
+    struct HookTraits<game::DigitalAudioHook> {
+        using Addrs        = game::Addresses;
+        using PatternField = std::optional<std::uintptr_t> Addrs::*;
+        static constexpr std::string_view                  name    = "DigitalAudio";
+        static constexpr std::string_view                  section = "Digital Audio";
+        static constexpr auto required_patterns                    = std::array<PatternField, 0> {};
+        static constexpr auto optional_patterns                    = std::array<PatternField, 0> {};
+        using Config                                               = empty_config;
+        static auto install(const Addrs &addrs) -> bool;
+    };
+
     template<>
     struct HookTraits<game::SystemDetectionHook> {
         using Addrs        = game::Addresses;
