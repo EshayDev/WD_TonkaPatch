@@ -1,0 +1,59 @@
+# === IDE ===
+.vs/
+.vscode/*
+!.vscode/launch.json
+.cache/
+
+# === CMake ===
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeFiles
+CMakeScripts
+Testing
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps
+
+# Output directory
+build/
+out/
+
+# Local research and notes (the public README is the only Markdown file).
+.local/
+re/
+notes/
+*.[mM][dD]
+*.markdown
+*.mdx
+!/README.md
+
+# IDA databases and working files.
+*.idb*
+*.i64*
+*.id[0-9]*
+*.nam
+*.til
+
+# Compiled binaries, game dumps, captures and archives.
+*.asi
+*.dll
+*.exe
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.bin
+*.dmp
+*.log
+*.journal
+*.zip
+*.7z
+*.cab
+*.bak
+
+# Per-machine CMake settings.
+CMakeUserPresets.json
