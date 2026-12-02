@@ -48,6 +48,7 @@ namespace hooks {
         constexpr std::size_t kFactory2CreateSwapChainHwnd  = 15;
         constexpr std::size_t kSwapChainPresent             = 8;
         constexpr std::size_t kSwapChainGetBuffer           = 9;
+        constexpr std::size_t kSwapChainGetDesc             = 12;
         constexpr std::size_t kSwapChainResizeBuffers       = 13;
         constexpr std::size_t kSwapChain1Present1           = 22;
         constexpr std::size_t kDeviceCreateRenderTargetView = 9;
@@ -70,6 +71,7 @@ namespace hooks {
                                                          UINT,
                                                          const DXGI_PRESENT_PARAMETERS *);
         using GetBufferFn = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, UINT, REFIID, void **);
+        using GetDescFn   = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, DXGI_SWAP_CHAIN_DESC *);
         using ResizeBuffersFn =
             HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, UINT, UINT, UINT, DXGI_FORMAT, UINT);
         using CreateRtvFn = HRESULT(STDMETHODCALLTYPE *)(ID3D11Device *,
@@ -82,6 +84,7 @@ namespace hooks {
         PresentFn                g_present                = nullptr;
         Present1Fn               g_present1               = nullptr;
         GetBufferFn              g_get_buffer             = nullptr;
+        GetDescFn                g_get_desc               = nullptr;
         ResizeBuffersFn          g_resize_buffers         = nullptr;
         CreateRtvFn              g_create_rtv             = nullptr;
 
@@ -96,7 +99,30 @@ namespace hooks {
             std::uint64_t           tear_presents = 0;
             ULONGLONG               first_tick    = 0;
             bool                    summarized    = false;
+            // What the game asked for, reported back by GetDesc: the game
+            // rebuilds its swap chain from GetDesc on a resolution change, and
+            // must ask for its own format (sRGB) and window again.
+            bool                 has_game_desc = false;
+            DXGI_SWAP_EFFECT     game_effect   = DXGI_SWAP_EFFECT_DISCARD;
+            UINT                 game_buffers  = 1;
+            DXGI_FORMAT          game_format   = DXGI_FORMAT_UNKNOWN;
+            UINT                 game_flags    = 0;
+            HWND                 game_window   = nullptr;
         };
+
+        void set_game_desc(ChainState       &st,
+                           DXGI_SWAP_EFFECT  effect,
+                           UINT              buffers,
+                           DXGI_FORMAT       format,
+                           UINT              flags,
+                           HWND              window) {
+            st.has_game_desc = true;
+            st.game_effect   = effect;
+            st.game_buffers  = buffers;
+            st.game_format   = format;
+            st.game_flags    = flags;
+            st.game_window   = window;
+        }
 
         std::mutex                             g_mutex;
         std::unordered_map<void *, ChainState> g_chains;
@@ -252,7 +278,8 @@ namespace hooks {
             ComPtr<IDXGISwapChain> chain;
             DXGI_SWAP_CHAIN_DESC   d {};
             if (SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&chain))) &&
-                SUCCEEDED(chain->GetDesc(&d))) {
+                SUCCEEDED(g_get_desc != nullptr ? g_get_desc(chain.Get(), &d)
+                                                : chain->GetDesc(&d))) {
                 log::get()->info(
                     "FlipModel: swap chain is now {}, {} buffers, {}x{} format {}, windowed {}, flags 0x{:X}",
                     effect_name(d.SwapEffect),
@@ -299,6 +326,14 @@ namespace hooks {
                 ++early::flip_model_state().chains_forced;
             }
             if (SUCCEEDED(hr) && *out != nullptr) {
+                if (st.forced) {
+                    set_game_desc(st,
+                                  desc->SwapEffect,
+                                  desc->BufferCount,
+                                  desc->BufferDesc.Format,
+                                  desc->Flags,
+                                  desc->OutputWindow);
+                }
                 register_chain(*out, dev, st);
             }
             --t_in_create;
@@ -339,6 +374,9 @@ namespace hooks {
                 ++early::flip_model_state().chains_forced;
             }
             if (SUCCEEDED(hr) && *out != nullptr) {
+                if (st.forced) {
+                    set_game_desc(st, desc->SwapEffect, desc->BufferCount, desc->Format, desc->Flags, hwnd);
+                }
                 register_chain(*out, dev, st);
             }
             --t_in_create;
@@ -390,7 +428,9 @@ namespace hooks {
             }
             if (summary) {
                 DXGI_SWAP_CHAIN_DESC d {};
-                sc->GetDesc(&d);
+                if (g_get_desc != nullptr) {
+                    g_get_desc(sc, &d);
+                }
                 BOOL fs = FALSE;
                 sc->GetFullscreenState(&fs, nullptr);
                 log::get()->info(
@@ -507,6 +547,27 @@ namespace hooks {
             return hr;
         }
 
+        auto STDMETHODCALLTYPE hook_get_desc(IDXGISwapChain *sc, DXGI_SWAP_CHAIN_DESC *desc)
+            -> HRESULT {
+            const HRESULT hr = g_get_desc(sc, desc);
+            if (FAILED(hr) || desc == nullptr) {
+                return hr;
+            }
+            const std::scoped_lock lock(g_mutex);
+            const auto             it = g_chains.find(identity(sc));
+            if (it != g_chains.end() && it->second.has_game_desc) {
+                const auto &st   = it->second;
+                desc->SwapEffect = st.game_effect;
+                desc->BufferCount = st.game_buffers;
+                if (st.game_format != DXGI_FORMAT_UNKNOWN) {
+                    desc->BufferDesc.Format = st.game_format;
+                }
+                desc->Flags        = st.game_flags;
+                desc->OutputWindow = st.game_window;
+            }
+            return hr;
+        }
+
         auto STDMETHODCALLTYPE hook_resize_buffers(
             IDXGISwapChain *sc, UINT count, UINT w, UINT h, DXGI_FORMAT fmt, UINT flags)
             -> HRESULT {
@@ -518,6 +579,13 @@ namespace hooks {
                     known   = it->second.forced;
                     tearing = it->second.tearing;
                     it->second.buffers.clear();
+                    if (count != 0) {
+                        it->second.game_buffers = count;
+                    }
+                    if (fmt != DXGI_FORMAT_UNKNOWN) {
+                        it->second.game_format = fmt;
+                    }
+                    it->second.game_flags = flags;
                 }
             }
             if (!known) {
@@ -682,6 +750,11 @@ namespace hooks {
                            &hook_get_buffer,
                            g_get_buffer,
                            "IDXGISwapChain::GetBuffer");
+                patch_slot(sc.Get(),
+                           kSwapChainGetDesc,
+                           &hook_get_desc,
+                           g_get_desc,
+                           "IDXGISwapChain::GetDesc");
                 patch_slot(sc.Get(),
                            kSwapChainResizeBuffers,
                            &hook_resize_buffers,

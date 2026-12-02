@@ -6,6 +6,7 @@
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_stats.hpp"
+#include "hooks/hardware_cursor.hpp"
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/job_threads.hpp"
@@ -26,6 +27,7 @@ namespace hooks {
                                game::BackgroundPlayHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
+                               game::HardwareCursorHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook,

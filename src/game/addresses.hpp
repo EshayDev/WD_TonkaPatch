@@ -60,6 +60,12 @@ namespace game {
         // Streamed texture mip upload (sub_7FFBFDF8C7C0) and its staging
         // texture pool acquire (sub_7FFBFDF892C0).
         std::optional<std::uintptr_t> texture_mip_upload, staging_acquire;
+        // CFireUiManagerImpl: show or hide the "Mouse_Cursor" clip
+        // (sub_7FFBFD89A560, called by the manager update every frame) and read
+        // its position (sub_7FFBFD89A5D0). Fire UI runtime input dispatch
+        // (sub_7FFBFFDB6880): mouse events with integer stage coordinates.
+        std::optional<std::uintptr_t> ui_cursor_set_visible, ui_cursor_get_position;
+        std::optional<std::uintptr_t> ui_mouse_event;
     };
 
     struct ScanEntry {
@@ -176,5 +182,19 @@ namespace game {
          .field = &Addresses::staging_acquire,
          .bytes =
              "44 89 4C 24 20 48 89 54 24 10 55 57 41 54 41 55 41 56 48 8D 6C 24 C9 48 81 EC C0 00 00 00 80 79 19 00"},
+        // cmp byte [rcx+100h], 0 (clip created); mov rcx, [rcx+108h] (clip)
+        {.name  = "UI_CURSOR_SET_VISIBLE",
+         .field = &Addresses::ui_cursor_set_visible,
+         .bytes =
+             "48 89 5C 24 10 57 48 83 EC 20 80 B9 00 01 00 00 00 0F B6 FA 48 8B D9 74 42 48 8B 89 08 01 00 00 48 85 C9 74 36 48 8B 49 10 E8"},
+        {.name  = "UI_CURSOR_GET_POSITION",
+         .field = &Addresses::ui_cursor_get_position,
+         .bytes =
+             "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B F1 48 8B 89 08 01 00 00 49 8B D8 48 8B FA 48 85 C9 74 70"},
+        // mov eax, [rdx+38h]; cmp eax, 8 (move) / 10h (down) / 20h (up) / 100000h
+        {.name  = "UI_MOUSE_EVENT",
+         .field = &Addresses::ui_mouse_event,
+         .bytes =
+             "40 53 48 83 EC 30 8B 42 38 48 8B DA 83 F8 08 0F 84 ? ? ? ? 83 F8 10 74 ? 83 F8 20 74 ? 3D 00 00 10 00"},
     });
 } // namespace game
