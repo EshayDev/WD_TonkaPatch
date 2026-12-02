@@ -53,6 +53,10 @@ namespace game {
         std::optional<std::uintptr_t> minimap_icon_scale, minimap_position;
         // CResourceWatch constructor: after loading the FEU entry's identifier.
         std::optional<std::uintptr_t> disclaimer_resource;
+        // lnx00/game-patches: mouse acceleration, camera delta clamp and
+        // driving deadzone branches; magnetic-aim target-list preparation.
+        std::optional<std::uintptr_t> mouse_acceleration_call, camera_input_clamp;
+        std::optional<std::uintptr_t> driving_mouse_deadzone, prepare_aim_assist_targets;
         // Streamed texture mip upload (sub_7FFBFDF8C7C0) and its staging
         // texture pool acquire (sub_7FFBFDF892C0).
         std::optional<std::uintptr_t> texture_mip_upload, staging_acquire;
@@ -151,6 +155,18 @@ namespace game {
          .offset = 4,
          .bytes =
              "41 8B 04 24 44 88 AF DD 00 00 00 48 89 9F E0 00 00 00 89 87 D8 00 00 00 0F B6 84 24"},
+        {.name  = "MOUSE_ACCELERATION_CALL",
+         .field = &Addresses::mouse_acceleration_call,
+         .bytes = "E8 ? ? ? ? 48 8B 5F ? 48 8B 5B ? FF 43"},
+        {.name  = "CAMERA_INPUT_CLAMP",
+         .field = &Addresses::camera_input_clamp,
+         .bytes = "0F 86 ? ? ? ? F3 0F 10 83 ? ? ? ? 48 8B 43"},
+        {.name  = "DRIVING_MOUSE_DEADZONE",
+         .field = &Addresses::driving_mouse_deadzone,
+         .bytes = "74 ? 44 0F 2F 0D ? ? ? ? 0F 28 D6"},
+        {.name  = "PREPARE_AIM_ASSIST_TARGETS",
+         .field = &Addresses::prepare_aim_assist_targets,
+         .bytes = "40 55 53 56 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B F1 48 8B 0D"},
         // sub rsp, 0C08h (2688-byte texture header on the stack)
         {.name  = "TEXTURE_MIP_UPLOAD",
          .field = &Addresses::texture_mip_upload,

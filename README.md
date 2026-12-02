@@ -10,6 +10,8 @@
 - Apply 16x anisotropic filtering to material textures at every texture quality setting.
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
+- Remove mouse acceleration and camera turn-speed limits.
+- Disable magnetic aim assist.
 - Reduce texture streaming stutter.
 
 ## Configuration
@@ -30,6 +32,8 @@ cmake --build --preset windows-x64-release
 - [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
 - [Sergioba99](https://github.com/Sergioba99) for [WDForceStereo](https://github.com/Sergioba99/WDForceStereo).
 - [Lyall](https://codeberg.org/Lyall) for [WatchDogsFix](https://codeberg.org/Lyall/WatchDogsFix).
+- [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
+- [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).

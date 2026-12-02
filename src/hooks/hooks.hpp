@@ -6,6 +6,7 @@
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_stats.hpp"
+#include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/texture_streaming.hpp"
 #include "hooks/ultrawide.hpp"
@@ -21,6 +22,8 @@ namespace hooks {
                                game::UltrawideHook,
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
+                               game::MouseInputHook,
+                               game::DisableAimAssistHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook>;
