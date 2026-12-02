@@ -1,1 +1,35 @@
 # WD_TonkaPatch
+
+**TonkaPatch** is an ASI plugin for Watch_Dogs (2014) that can:
+
+- Reduce the splash screen wait and remove hardware-detection flicker.
+- Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
+- Enable flip-model borderless presentation for VRR and uncapped framerates.
+- Replace TXAA with NVIDIA DLAA.
+- Apply 16x anisotropic filtering to material textures at every texture quality setting.
+- Skip the Ubisoft logo and savegame disclaimer waits.
+- Reduce texture streaming stutter.
+
+## Configuration
+
+Open **`WD_TonkaPatch.ini`** to adjust settings.
+
+## Building
+
+Requires CMake 3.28 or newer, Git, and Visual Studio 2026 with the C++ tools, Windows SDK and Clang (ClangCL) components.
+
+```powershell
+cmake --preset windows-x64-release
+cmake --build --preset windows-x64-release
+```
+
+## Acknowledgements
+
+- [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
+- [Sergioba99](https://github.com/Sergioba99) for [WDForceStereo](https://github.com/Sergioba99/WDForceStereo).
+- [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
+- [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
+- [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
+- [cursey](https://github.com/cursey) for [safetyhook](https://github.com/cursey/safetyhook).
+- [metayeti](https://github.com/metayeti) for [mINI](https://github.com/metayeti/mINI).
+- [gabime](https://github.com/gabime) for [spdlog](https://github.com/gabime/spdlog).
