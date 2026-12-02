@@ -57,6 +57,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     dxgi
     winmm
     ole32
+    cabinet
+    gdi32
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

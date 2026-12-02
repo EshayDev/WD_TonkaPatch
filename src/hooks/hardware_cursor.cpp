@@ -14,7 +14,9 @@
 
 #include "logger.hpp"
 
+#include "hooks/cursor_image.hpp"
 #include "hooks/hooks.hpp"
+#include "win32/pe.hpp"
 
 namespace hooks {
     namespace {
@@ -41,19 +43,61 @@ namespace hooks {
         // ---- Window side --------------------------------------------------
         constexpr UINT kApplyCursor = WM_APP + 0x54C; // "apply the cursor state"
 
-        std::atomic<HWND>  g_window {nullptr};
-        WNDPROC            g_previous_proc = nullptr;
-        bool               g_unicode       = true;
-        std::atomic<bool>  g_want {false};  // the menu cursor is up
-        bool               g_shown = false; // last state handled (UI thread)
-        bool               g_clipped = false;
-        HCURSOR            g_arrow = nullptr;
+        std::atomic<HWND>                  g_window {nullptr};
+        WNDPROC                            g_previous_proc = nullptr;
+        bool                               g_unicode       = true;
+        std::atomic<bool>                  g_want {false};    // the menu cursor is up
+        bool                               g_shown   = false; // last state handled (UI thread)
+        bool                               g_clipped = false;
+        HCURSOR                            g_arrow   = nullptr;
+        HCURSOR                            g_custom_cursor = nullptr;
+        int                                g_cursor_size   = 0;
+        std::optional<cursor_image::Image> g_cursor_image;
+
+        void update_cursor_image() {
+            if (!g_cursor_image) {
+                return;
+            }
+            RECT client {};
+            if (!GetClientRect(g_window.load(std::memory_order_relaxed), &client) ||
+                client.bottom <= 0) {
+                return;
+            }
+            // The bitmap is 32 stage units high on the 1280 x 720 Fire UI stage.
+            const int size = std::clamp(MulDiv(client.bottom, 32, 720), 16, 256);
+            if (size == g_cursor_size) {
+                return;
+            }
+            g_cursor_size     = size;
+            const auto cursor = cursor_image::create(*g_cursor_image, size);
+            if (cursor == nullptr) {
+                log::get()->warn("HardwareCursor: could not create the {}px game cursor ({})",
+                                 size,
+                                 GetLastError());
+                return;
+            }
+            const auto previous = g_custom_cursor;
+            g_custom_cursor     = cursor;
+            g_arrow             = cursor;
+            if (GetCursor() == previous) {
+                SetCursor(cursor);
+            }
+            if (previous != nullptr) {
+                DestroyCursor(previous);
+            }
+        }
 
         // Bounded so a counter the game pushed far negative cannot hang us.
         void set_display_count(bool visible) {
             for (int i = 0; i < 64; ++i) {
                 const int count = ShowCursor(visible ? TRUE : FALSE);
                 if (visible ? count >= 0 : count < 0) {
+                    // Do not keep raising/lowering an already-correct count on
+                    // every WM_SETCURSOR. One opposite call restores its value
+                    // without changing visibility.
+                    if (visible ? count > 0 : count < -1) {
+                        ShowCursor(visible ? FALSE : TRUE);
+                    }
                     return;
                 }
             }
@@ -61,6 +105,7 @@ namespace hooks {
 
         // On the window's thread: ShowCursor counts are per thread.
         void apply_cursor() {
+            update_cursor_image();
             const bool want = g_want.load(std::memory_order_relaxed);
             set_display_count(want);
             SetCursor(want ? g_arrow : nullptr);
@@ -88,8 +133,23 @@ namespace hooks {
                 }
                 g_window.store(nullptr);
             }
-            return g_unicode ? CallWindowProcW(previous, window, message, wparam, lparam)
-                             : CallWindowProcA(previous, window, message, wparam, lparam);
+            const LRESULT result = g_unicode
+                                       ? CallWindowProcW(previous, window, message, wparam, lparam)
+                                       : CallWindowProcA(previous, window, message, wparam, lparam);
+            // The game's button-down handler explicitly calls ShowCursor(FALSE).
+            // Restore the menu cursor after it runs: WM_SETCURSOR is not sent
+            // while the mouse is captured, so waiting for it loses the arrow
+            // until the button is released. Preserve the game's input handling.
+            if ((message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+                 message == WM_MBUTTONDOWN) &&
+                g_want.load(std::memory_order_relaxed) && registry().enabled<Tag>() &&
+                GetForegroundWindow() == window) {
+                apply_cursor();
+            }
+            if (message == WM_SIZE && g_want.load(std::memory_order_relaxed)) {
+                update_cursor_image();
+            }
+            return result;
         }
 
         struct WindowSearch {
@@ -403,6 +463,13 @@ namespace hooks {
         g_is_valid     = reinterpret_cast<IsValid>(rip_call_target(set_visible + 0x29));
         g_get_position = reinterpret_cast<GetPosition>(*addrs.ui_cursor_get_position);
         g_arrow        = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // IDC_ARROW
+        g_cursor_image = cursor_image::load(
+            win32::get_module_path(nullptr).parent_path().parent_path() / L"data_win64");
+        if (g_cursor_image) {
+            log::get()->info("HardwareCursor: loaded the original cursor from common.dat");
+        } else {
+            log::get()->warn("HardwareCursor: original texture unavailable; using Windows arrow");
+        }
 
         auto hook = safetyhook::InlineHook::create(reinterpret_cast<void *>(set_visible),
                                                    reinterpret_cast<void *>(&detour_set_visible));

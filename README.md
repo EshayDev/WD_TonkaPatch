@@ -12,7 +12,7 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Remove mouse acceleration and camera turn-speed limits.
-- Use the Windows cursor in menus, so it no longer lags with the frame rate.
+- Use the game's original menu cursor without frame-rate lag.
 - Disable magnetic aim assist.
 - Reduce texture streaming stutter.
 - Optionally use more CPU cores for the engine's frame jobs.
@@ -38,6 +38,7 @@ cmake --build --preset windows-x64-release
 - [Lyall](https://codeberg.org/Lyall) for [WatchDogsFix](https://codeberg.org/Lyall/WatchDogsFix).
 - [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
+- [Gibbed](https://github.com/gibbed) for [Disrupt archive format research](https://github.com/gibbed/Gibbed.Disrupt).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
