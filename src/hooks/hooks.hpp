@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hooks/anisotropic_filtering.hpp"
+#include "hooks/background_play.hpp"
 #include "hooks/dlaa.hpp"
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
@@ -17,6 +18,7 @@ namespace hooks {
                                game::FlipModelHook,
                                game::DlaaHook,
                                game::IntroSkipHook,
+                               game::BackgroundPlayHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook>;

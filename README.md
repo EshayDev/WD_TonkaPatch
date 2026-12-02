@@ -8,6 +8,7 @@
 - Replace TXAA with NVIDIA DLAA.
 - Apply 16x anisotropic filtering to material textures at every texture quality setting.
 - Skip the Ubisoft logo and savegame disclaimer waits.
+- Keep the game running when it loses focus.
 - Reduce texture streaming stutter.
 
 ## Configuration

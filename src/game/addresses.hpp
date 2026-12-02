@@ -45,6 +45,9 @@ namespace game {
         // CDriverRemoveBlackScreenOperation begin (sub_7FFBFE2310E0): starts a
         // 1 s fade from black (boot: into the press-start screen; also loads).
         std::optional<std::uintptr_t> remove_black_screen;
+        // CDriverGame update: JNZ past the automatic pause-menu request after
+        // comparing the window-active byte at +1C1h with zero (bpl).
+        std::optional<std::uintptr_t> focus_loss_pause;
         // Streamed texture mip upload (sub_7FFBFDF8C7C0) and its staging
         // texture pool acquire (sub_7FFBFDF892C0).
         std::optional<std::uintptr_t> texture_mip_upload, staging_acquire;
@@ -109,6 +112,10 @@ namespace game {
          .field = &Addresses::remove_black_screen,
          .bytes =
              "40 53 48 83 EC 20 0F 57 C9 48 8B 05 ? ? ? ? 0F 28 D9 0F 28 D1 C7 80 D8 00 00 00 00 00 00 00 48 8B 1D ? ? ? ? 48 8B CB E8"},
+        {.name   = "FOCUS_LOSS_PAUSE",
+         .field  = &Addresses::focus_loss_pause,
+         .offset = 0x14,
+         .bytes = "40 38 AB C2 01 00 00 0F 84 ? ? ? ? 40 38 AB C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D"},
         // sub rsp, 0C08h (2688-byte texture header on the stack)
         {.name  = "TEXTURE_MIP_UPLOAD",
          .field = &Addresses::texture_mip_upload,
