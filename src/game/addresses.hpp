@@ -40,14 +40,19 @@ namespace game {
         // CDriverUnloadLegalLoadingScreenOperation begin (sub_7FFBFE2305F0):
         // starts the disclaimer's 1 s fade-out on the loading screen manager.
         std::optional<std::uintptr_t> legal_screen_unload;
-        // Driver operation complete (sub_7FFBFDB20D70): every boot step ends here.
-        std::optional<std::uintptr_t> operation_complete;
         // CDriverRemoveBlackScreenOperation begin (sub_7FFBFE2310E0): starts a
         // 1 s fade from black (boot: into the press-start screen; also loads).
         std::optional<std::uintptr_t> remove_black_screen;
         // CDriverGame update: JNZ past the automatic pause-menu request after
         // comparing the window-active byte at +1C1h with zero (bpl).
         std::optional<std::uintptr_t> focus_loss_pause;
+        // WatchDogsFix's display/FOV/HUD sites. The camera FOV is adjusted
+        // before projection construction; DLAA jitter is applied afterward.
+        std::optional<std::uintptr_t> active_resolution, camera_fov, phone_fov;
+        std::optional<std::uintptr_t> interaction_fov, weapon_wheel_position, weapon_wheel_fov;
+        std::optional<std::uintptr_t> minimap_icon_scale, minimap_position;
+        // CResourceWatch constructor: after loading the FEU entry's identifier.
+        std::optional<std::uintptr_t> disclaimer_resource;
         // Streamed texture mip upload (sub_7FFBFDF8C7C0) and its staging
         // texture pool acquire (sub_7FFBFDF892C0).
         std::optional<std::uintptr_t> texture_mip_upload, staging_acquire;
@@ -102,11 +107,6 @@ namespace game {
          .field = &Addresses::legal_screen_unload,
          .bytes =
              "48 83 EC 28 0F 57 C9 48 8B 0D ? ? ? ? 0F 28 D9 0F 28 D1 E8 ? ? ? ? 48 8B 0D ? ? ? ? B2 01 E8 ? ? ? ? 48 8B 0D ? ? ? ? F3 0F 10 0D"},
-        // op state = max(state, result ok ? 2 : 4) at op+1Ch
-        {.name  = "OPERATION_COMPLETE",
-         .field = &Addresses::operation_complete,
-         .bytes =
-             "48 89 5C 24 08 57 48 83 EC 20 48 8B F9 48 83 C1 20 48 8B DA E8 ? ? ? ? 48 8B CB E8 ? ? ? ? BA 04 00 00 00 B9 02 00 00 00 84 C0 0F 45 D1 3B 57 1C"},
         // xorps; mov rax, [x]; ...; mov dword [rax+0D8h], 0; mov rbx, cs:manager
         {.name  = "REMOVE_BLACK_SCREEN",
          .field = &Addresses::remove_black_screen,
@@ -116,6 +116,41 @@ namespace game {
          .field  = &Addresses::focus_loss_pause,
          .offset = 0x14,
          .bytes = "40 38 AB C2 01 00 00 0F 84 ? ? ? ? 40 38 AB C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D"},
+        {.name  = "ACTIVE_RESOLUTION",
+         .field = &Addresses::active_resolution,
+         .bytes =
+             "44 89 7B 24 44 89 73 28 E8 ? ? ? ? 48 8B 8B ? ? ? ? E8 ? ? ? ? 41 BC 02 00 00 00"},
+        {.name  = "CAMERA_FOV",
+         .field = &Addresses::camera_fov,
+         .bytes =
+             "F3 0F 11 44 24 20 F3 0F 11 4C 24 24 48 8B CB F3 0F 59 35 ? ? ? ? F3 0F 11 54 24 28 E8"},
+        {.name  = "PHONE_FOV",
+         .field = &Addresses::phone_fov,
+         .bytes =
+             "0F 29 3B 44 0F 29 43 10 44 0F 29 4B 20 44 0F 29 53 30 F3 0F 51 C2 F3 0F 10 50 78"},
+        {.name  = "INTERACTION_FOV",
+         .field = &Addresses::interaction_fov,
+         .bytes = "F3 0F 59 CE 0F 28 74 24 40 F3 0F 11 4B 14 0F 54 1D ? ? ? ? 0F 2F 1D ? ? ? ? 76"},
+        {.name  = "WEAPON_WHEEL_POSITION",
+         .field = &Addresses::weapon_wheel_position,
+         .bytes =
+             "F3 44 0F 11 5C 24 28 48 8D 8D 20 01 00 00 F3 0F 11 44 24 20 F3 0F 11 6C 24 24 E8"},
+        {.name  = "WEAPON_WHEEL_FOV",
+         .field = &Addresses::weapon_wheel_fov,
+         .bytes = "44 0F 29 44 24 20 F3 0F 59 05 ? ? ? ? E8 ? ? ? ? 44 0F 28 C0 F3 0F 10 43 34"},
+        // After the second 1/900 multiply: X scale in xmm9, Y factor in xmm0.
+        {.name   = "MINIMAP_ICON_SCALE",
+         .field  = &Addresses::minimap_icon_scale,
+         .offset = 8,
+         .bytes  = "F3 0F 59 05 ? ? ? ? F3 44 0F 59 E0 F3 45 0F 59 F1 F3 45 0F 59 D9"},
+        {.name  = "MINIMAP_POSITION",
+         .field = &Addresses::minimap_position,
+         .bytes = "75 ? 8B 83 A4 08 00 00 39 84 24 80 00 00 00 74 ? 48 8B CB E8"},
+        {.name   = "DISCLAIMER_RESOURCE",
+         .field  = &Addresses::disclaimer_resource,
+         .offset = 4,
+         .bytes =
+             "41 8B 04 24 44 88 AF DD 00 00 00 48 89 9F E0 00 00 00 89 87 D8 00 00 00 0F B6 84 24"},
         // sub rsp, 0C08h (2688-byte texture header on the stack)
         {.name  = "TEXTURE_MIP_UPLOAD",
          .field = &Addresses::texture_mip_upload,

@@ -8,6 +8,7 @@
 #include "hooks/frame_stats.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/texture_streaming.hpp"
+#include "hooks/ultrawide.hpp"
 #include "registry/registry.hpp"
 
 namespace hooks {
@@ -17,6 +18,7 @@ namespace hooks {
                                game::SurroundOutputHook,
                                game::FlipModelHook,
                                game::DlaaHook,
+                               game::UltrawideHook,
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
                                game::FrameStatsHook,

@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include <atomic>
-#include <chrono>
 #include <initializer_list>
 
 #include <Windows.h>
@@ -15,6 +14,7 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/hooks.hpp"
+#include "mem/hook.hpp"
 
 namespace hooks {
     namespace {
@@ -26,6 +26,29 @@ namespace hooks {
         safetyhook::InlineHook g_play_hook;
         // CDriverLegalPrepareLoadingScreenOperation update (sub_7FFBFE24A1A0).
         safetyhook::InlineHook g_legal_hook;
+        mem::MidHook           g_disclaimer_hook;
+        std::atomic<bool>      g_disclaimer_suppressed {false};
+
+        // WatchDogsFix by Lyall (MIT, copyright 2025 Lyall): zero the
+        // SavegameDisclaimer FEU entry's identifier in CResourceWatch's
+        // constructor. Match the path exactly and leave every other entry alone.
+        struct SkipDisclaimerResource {
+            static constexpr std::string_view name = "IntroSkipDisclaimer";
+
+            void operator()(mem::Registers &regs) const {
+                if (!registry().enabled<Tag>() || regs.r12 == 0 ||
+                    g_disclaimer_suppressed.load(std::memory_order_relaxed)) {
+                    return;
+                }
+                const auto *path = *reinterpret_cast<const char *const *>(regs.r12 - 8);
+                if (path != nullptr &&
+                    std::strcmp(path, "UI\\fire\\bin\\SavegameDisclaimer.feu") == 0) {
+                    regs.rax = 0;
+                    g_disclaimer_suppressed.store(true, std::memory_order_relaxed);
+                    log::get()->info("IntroSkip: suppressed the savegame disclaimer FEU entry");
+                }
+            }
+        };
 
         constexpr const char *logo_video_name = "wd_ubilogo";
 
@@ -47,7 +70,7 @@ namespace hooks {
                                int          a8,
                                char         a9,
                                void        *on_start) -> bool {
-            if (registry().config<Tag>().logo_video.get() && is_logo_video(path)) {
+            if (registry().enabled<Tag>() && is_logo_video(path)) {
                 log::get()->info("IntroSkip: skipping {}", path);
                 return false;
             }
@@ -107,7 +130,7 @@ namespace hooks {
         }
 
         auto detour_legal_update(void *op) -> void {
-            if (registry().config<Tag>().disclaimer.get()) {
+            if (registry().enabled<Tag>()) {
                 if (screen_loaded()) {
                     log::get()->info("IntroSkip: ending the savegame disclaimer");
                     g_complete(op, g_get_result());
@@ -136,8 +159,8 @@ namespace hooks {
         // Starts the fade-out with the game's 1 s duration; shorten it.
         auto detour_legal_unload(void *op) -> void {
             g_unload_hook.call(op);
-            g_start_fade_pending.store(true, std::memory_order_relaxed);
-            if (registry().config<Tag>().disclaimer.get()) {
+            g_start_fade_pending.store(registry().enabled<Tag>(), std::memory_order_relaxed);
+            if (registry().enabled<Tag>()) {
                 shorten_fade();
             }
         }
@@ -147,76 +170,10 @@ namespace hooks {
         auto detour_remove_black(void *op) -> void {
             g_black_hook.call(op);
             if (g_start_fade_pending.exchange(false, std::memory_order_relaxed) &&
-                registry().config<Tag>().start_fade.get()) {
+                registry().enabled<Tag>()) {
                 shorten_fade();
                 log::get()->info("IntroSkip: shortened the fade into the start screen");
             }
-        }
-
-        // Operation complete (sub_7FFBFDB20D70): op+0x1C is the state, raised
-        // to 2 (succeeded) or 4 (failed); the result's first int is its code.
-        safetyhook::InlineHook                g_complete_hook;
-        std::chrono::steady_clock::time_point g_start;
-        std::chrono::steady_clock::time_point g_last;
-
-        auto op_state(const std::uint8_t *op) -> int {
-            __try {
-                return *reinterpret_cast<const std::int32_t *>(op + 0x1C);
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                return -1;
-            }
-        }
-
-        // vtable +0x08 returns the class info, whose first field is the name;
-        // the game's own operation timeout message reads it the same way
-        // (sub_7FFBFDB2CFC0). Other slots are real work, never call them.
-        auto op_name(const std::uint8_t *op) -> const char * {
-            __try {
-                const auto *vtable = *reinterpret_cast<const std::uintptr_t *const *>(op);
-                using GetClass     = const char *const *(*)(const void *);
-                const auto *info   = reinterpret_cast<GetClass>(vtable[1])(op);
-                const char *name   = info != nullptr ? *info : nullptr;
-                if (name == nullptr) {
-                    return "?";
-                }
-                for (int i = 0; i < 128 && name[i] != 0; ++i) {
-                    if (name[i] < 0x20 || name[i] > 0x7E) {
-                        return "?";
-                    }
-                }
-                return name;
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                return "?";
-            }
-        }
-
-        auto result_code(const void *result) -> int {
-            __try {
-                return result != nullptr ? *static_cast<const std::int32_t *>(result) : -1;
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                return -1;
-            }
-        }
-
-        auto detour_complete(std::uint8_t *op, void *result) -> void {
-            const int before = op_state(op);
-            g_complete_hook.call(op, result);
-            const int after = op_state(op);
-            // Updates keep completing finished operations; log the first time.
-            if (before >= 2 || after < 2) {
-                return;
-            }
-            using seconds    = std::chrono::duration<double>;
-            const auto   now = std::chrono::steady_clock::now();
-            const double at  = seconds(now - g_start).count();
-            const double dt  = seconds(now - g_last).count();
-            g_last           = now;
-            log::get()->info("Boot: {:7.2f} s (+{:5.2f} s) {} {} (result {})",
-                             at,
-                             dt,
-                             op_name(op),
-                             after == 2 ? "done" : "failed",
-                             result_code(result));
         }
 
         auto
@@ -233,15 +190,25 @@ namespace hooks {
     } // namespace
 
     auto HookTraits<Tag>::install(const Addrs &addrs) -> bool {
-        const auto &cfg = registry().config<Tag>();
-        bool        any = false;
-        if (cfg.logo_video.get() && addrs.play_intro_video.has_value()) {
+        bool any = false;
+        if (addrs.play_intro_video.has_value()) {
             any |= arm(g_play_hook,
                        *addrs.play_intro_video,
                        reinterpret_cast<void *>(&detour_play_video),
                        "the intro video player");
         }
-        if (cfg.disclaimer.get() && addrs.legal_screen_update.has_value()) {
+        if (addrs.disclaimer_resource.has_value()) {
+            auto hook = mem::make_hook<SkipDisclaimerResource>(*addrs.disclaimer_resource);
+            if (hook) {
+                g_disclaimer_hook = std::move(*hook);
+                any               = true;
+            } else {
+                log::get()->warn("IntroSkip: disclaimer resource hook: {}", hook.error());
+            }
+        }
+        // Keep the operation completion path as well: bypass its hold and
+        // preserve the previous skip if the resource hook cannot be installed.
+        if (addrs.legal_screen_update.has_value()) {
             const std::uintptr_t fn = *addrs.legal_screen_update;
             if (has_bytes(fn + 0x09, {0xE8}) && has_bytes(fn + 0x96, {0xE8}) &&
                 has_bytes(fn + 0xA1, {0xE8})) {
@@ -256,37 +223,28 @@ namespace hooks {
                 log::get()->warn("IntroSkip: unexpected code in the legal loading screen update");
             }
         }
-        // The start fade is recognised by following the disclaimer's unload,
-        // so both settings need the unload hook.
-        if ((cfg.disclaimer.get() || cfg.start_fade.get()) &&
-            addrs.legal_screen_unload.has_value()) {
+        // Recognise the start fade by following the disclaimer's unload.
+        if (addrs.legal_screen_unload.has_value()) {
             // mov rcx, cs:manager (48 8B 0D disp32) at +7.
             g_manager_slot = rip_target(*addrs.legal_screen_unload + 7, 3, 7);
             any |= arm(g_unload_hook,
                        *addrs.legal_screen_unload,
                        reinterpret_cast<void *>(&detour_legal_unload),
                        "the legal loading screen unload");
-            if (cfg.start_fade.get() && g_unload_hook && addrs.remove_black_screen.has_value()) {
+            if (g_unload_hook && addrs.remove_black_screen.has_value()) {
                 any |= arm(g_black_hook,
                            *addrs.remove_black_screen,
                            reinterpret_cast<void *>(&detour_remove_black),
                            "the fade from black");
             }
         }
-        if (cfg.log_boot_steps.get() && addrs.operation_complete.has_value()) {
-            g_start = g_last = std::chrono::steady_clock::now();
-            any |= arm(g_complete_hook,
-                       *addrs.operation_complete,
-                       reinterpret_cast<void *>(&detour_complete),
-                       "operation complete");
-        }
         log::get()->info(
-            "IntroSkip: Ubisoft logo {}, savegame disclaimer hold {}, fade-out {}, start screen fade {}",
+            "IntroSkip: Ubisoft logo {}, savegame disclaimer resource {}, hold {}, fade-out {}, start screen fade {}",
             g_play_hook ? "skipped" : "kept",
+            g_disclaimer_hook ? "suppressed" : "kept",
             g_legal_hook ? "skipped" : "kept",
-            g_unload_hook && cfg.disclaimer.get() ? "shortened" : "kept",
+            g_unload_hook ? "shortened" : "kept",
             g_black_hook ? "shortened" : "kept");
-        return any || (!cfg.logo_video.get() && !cfg.disclaimer.get() && !cfg.start_fade.get() &&
-                       !cfg.log_boot_steps.get());
+        return any;
     }
 } // namespace hooks

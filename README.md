@@ -6,8 +6,9 @@
 - Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
 - Replace TXAA with NVIDIA DLAA.
+- Correct ultrawide FOV and related HUD positioning.
 - Apply 16x anisotropic filtering to material textures at every texture quality setting.
-- Skip the Ubisoft logo and savegame disclaimer waits.
+- Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Reduce texture streaming stutter.
 
@@ -28,6 +29,7 @@ cmake --build --preset windows-x64-release
 
 - [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
 - [Sergioba99](https://github.com/Sergioba99) for [WDForceStereo](https://github.com/Sergioba99/WDForceStereo).
+- [Lyall](https://codeberg.org/Lyall) for [WatchDogsFix](https://codeberg.org/Lyall/WatchDogsFix).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
