@@ -14,6 +14,7 @@
 - Remove mouse acceleration and camera turn-speed limits.
 - Disable magnetic aim assist.
 - Reduce texture streaming stutter.
+- Optionally use more CPU cores for the engine's frame jobs.
 
 ## Configuration
 

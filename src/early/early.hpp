@@ -33,6 +33,21 @@ namespace early {
 
     auto system_detection_state() -> SystemDetectionState &;
 
+    struct JobThreadsState {
+        bool          configured = false; // [Job Threads] Enabled
+        bool          armed      = false; // default request patched
+        std::uint32_t workers    = 4;
+        char          error[160] {}; // scan failure, for the registry entry
+    };
+
+    inline constexpr const char *job_worker_pattern =
+        "C6 80 9C 00 00 00 01 48 8B 84 24 B0 01 00 00 C7 80 A0 00 00 00 04 00 00 00";
+
+    auto job_threads_state() -> JobThreadsState &;
+    // Raises the engine's CJobScheduler2 worker request (game: 4).
+    void install_job_threads(int workers);
+
+
     // Hooks LoadLibraryA so that the game's load of systemdetection64.dll
     // returns this plugin, which exports the same two functions.
     void install_system_detection();

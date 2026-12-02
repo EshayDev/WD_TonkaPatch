@@ -94,6 +94,9 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         "${CMAKE_SOURCE_DIR}/${PROJECT_NAME}.ini"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/${PROJECT_NAME}.ini"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/${PROJECT_NAME}_DEBUG.ini"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/${PROJECT_NAME}_DEBUG.ini"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${DLSS_RUNTIME_DLL}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/nvngx_dlss.dll"
 )

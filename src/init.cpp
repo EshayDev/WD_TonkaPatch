@@ -248,6 +248,10 @@ namespace init {
         if (get_bool("System Detection", "Enabled", "true")) {
             early::install_system_detection();
         }
+        if (get_bool("Job Threads", "Enabled", "false")) {
+            early::install_job_threads(
+                hooks::default_parser<int> {}(value("Job Threads", "Workers", "8")));
+        }
         early::XAudioOptions audio;
         audio.diagnostics = get_bool("Audio Diagnostics", "Enabled", "false");
         audio.surround    = get_bool("Surround Output", "Enabled", "true");

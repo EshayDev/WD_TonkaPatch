@@ -36,6 +36,7 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/frame_stats.hpp"
+#include "hooks/hooks.hpp"
 
 namespace hooks::frame_stats::sampler {
     namespace {
@@ -235,6 +236,18 @@ namespace hooks::frame_stats::sampler {
                 }
             }
             return m->name;
+        }
+
+        // Like where(), but a module without exports (a driver) gets its exact
+        // offset, so a spin loop shows up as a handful of addresses.
+        auto where_exact(std::uint64_t rip) -> std::string {
+            if (rip < g_game_base || rip >= g_game_end) {
+                const Module *m = module_of(rip);
+                if (m != nullptr && m->exports.empty()) {
+                    return std::format("{}+0x{:X}", m->name, rip - m->base);
+                }
+            }
+            return where(rip);
         }
 
         // ---- Thread list ------------------------------------------------------
@@ -725,6 +738,7 @@ namespace hooks::frame_stats::sampler {
                 a.ran += s.ran;
                 if (s.ran != 0) {
                     ++a.sigs[sig_of(s)];
+                    ++a.rips[s.rip];
                 }
                 oldest = std::min(oldest, s.t);
             });
@@ -754,6 +768,19 @@ namespace hooks::frame_stats::sampler {
                 const Thread &t = g_threads[busy[i].second];
                 log::get()->info("Sampler:  busy {:4.1f}% {}", 100.0 * a.ran / a.n, thread_name(t));
                 if (i < 6) {
+                    // Exact leaf addresses while running: few distinct ones
+                    // with most of the time means a spin-wait, not work.
+                    std::map<std::string, int> places;
+                    for (const auto &[rip, c] : a.rips) {
+                        places[where_exact(rip)] += c;
+                    }
+                    std::string at;
+                    for (const auto &[c, name] : top(places, 5)) {
+                        at += std::format("{}{} {:.0f}%", at.empty() ? "" : ", ", name,
+                                          100.0 * c / a.ran);
+                    }
+                    log::get()->info("Sampler:    {} distinct leaf addresses; at {}",
+                                     a.rips.size(), at);
                     for (const auto &[c, sig] : top(a.sigs, 3)) {
                         log::get()->info("Sampler:    {:5.1f}% of its busy time: {}",
                                          100.0 * c / a.ran,
@@ -807,7 +834,9 @@ namespace hooks::frame_stats::sampler {
             bool         announced    = false;
             std::int64_t last_refresh = 0;
             for (;;) {
-                if (g_present_tid.load(std::memory_order_relaxed) == 0) {
+                if (!registry().enabled<game::FrameStatsHook>() ||
+                    !registry().config<game::FrameStatsHook>().sampler.get() ||
+                    g_present_tid.load(std::memory_order_relaxed) == 0) {
                     Sleep(100);
                     continue;
                 }
@@ -854,7 +883,9 @@ namespace hooks::frame_stats::sampler {
     }
 
     void queue(std::int64_t t0, std::int64_t t1, double ms, bool spike) {
-        if (!g_started.load(std::memory_order_relaxed)) {
+        if (!g_started.load(std::memory_order_relaxed) ||
+            !registry().enabled<game::FrameStatsHook>() ||
+            !registry().config<game::FrameStatsHook>().sampler.get()) {
             return;
         }
         const std::scoped_lock lock(g_queue_mutex);

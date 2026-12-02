@@ -49,13 +49,16 @@ namespace hooks {
             ini_field<bool> sampler {"Frame Stats", "Sampler", true};
             // How many call chains to list per thread in each spike.
             ini_field<int> sampler_top_n {"Frame Stats", "SamplerTopN", 4};
+            // Group buffer creation cost by caller and descriptor class.
+            ini_field<bool> buffer_details {"Frame Stats", "BufferDetails", false};
 
-            static constexpr std::size_t field_count = 5;
+            static constexpr std::size_t field_count = 6;
             static constexpr auto        field_ptrs  = std::tuple {&Config::spike_factor,
                                                                    &Config::spike_min_ms,
                                                                    &Config::summary_seconds,
                                                                    &Config::sampler,
-                                                                   &Config::sampler_top_n};
+                                                                   &Config::sampler_top_n,
+                                                                   &Config::buffer_details};
         };
 
         static auto install(const Addrs &addrs) -> bool;

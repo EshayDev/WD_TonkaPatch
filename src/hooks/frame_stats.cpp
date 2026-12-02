@@ -8,6 +8,7 @@
 #include <atomic>
 #include <d3d11.h>
 #include <format>
+#include <intrin.h>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -18,6 +19,7 @@
 
 #include "logger.hpp" // IWYU pragma: keep
 
+#include "hooks/buffer_stats.hpp"
 #include "hooks/hooks.hpp"
 
 namespace hooks {
@@ -111,10 +113,32 @@ namespace hooks {
             static inline safetyhook::InlineHook hook;
 
             static auto STDMETHODCALLTYPE detour(ID3D11Device *dev, Args... args) -> HRESULT {
-                const std::int64_t t0 = qpc();
-                const HRESULT      hr = hook.call<HRESULT>(dev, args...);
-                record(K, qpc() - t0);
+                // Hooks live until process exit. Avoid SafetyHook::call's mutex:
+                // holding it around driver work serializes otherwise independent
+                // worker threads and makes our profiler part of the bottleneck.
+                if (!registry().enabled<Tag>()) {
+                    return hook.unsafe_call<HRESULT>(dev, args...);
+                }
+                const std::int64_t t0    = qpc();
+                const HRESULT      hr    = hook.unsafe_call<HRESULT>(dev, args...);
+                const auto         ticks = qpc() - t0;
+                record(K, ticks);
+                if constexpr (K == Buffer) {
+                    if (registry().config<Tag>().buffer_details.get() && SUCCEEDED(hr)) {
+                        record_buffer(args..., _ReturnAddress(), ticks);
+                    }
+                }
                 return hr;
+            }
+
+            static void record_buffer(const D3D11_BUFFER_DESC      *desc,
+                                      const D3D11_SUBRESOURCE_DATA *data,
+                                      void                        **out,
+                                      void                         *caller,
+                                      std::int64_t                  ticks) {
+                if (desc != nullptr && out != nullptr && *out != nullptr) {
+                    frame_stats::buffers::record(*desc, data != nullptr, caller, ticks);
+                }
             }
         };
 
@@ -136,13 +160,18 @@ namespace hooks {
             if (H::hook) {
                 return;
             }
-            auto result =
-                safetyhook::InlineHook::create(target, reinterpret_cast<void *>(&H::detour));
+            auto result = safetyhook::InlineHook::create(target,
+                                                         reinterpret_cast<void *>(&H::detour),
+                                                         safetyhook::InlineHook::StartDisabled);
             if (!result) {
                 log::get()->warn("FrameStats: could not hook device slot {}", slot);
                 return;
             }
             H::hook = std::move(*result);
+            if (!H::hook.enable()) {
+                log::get()->warn("FrameStats: could not enable device slot {}", slot);
+                H::hook.reset();
+            }
         }
 
         // ---- Frame timing (present thread only) --------------------------------
@@ -226,6 +255,9 @@ namespace hooks {
                 s.window_spikes,
                 s.window_present_ms,
                 describe(s.window_created));
+            if (registry().config<Tag>().buffer_details.get()) {
+                frame_stats::buffers::summary(1000.0 / qpc_freq());
+            }
             s.window_start = now;
             s.window_ms.clear();
             s.window_present_ms  = 0.0;
@@ -261,7 +293,14 @@ namespace hooks {
             if (!g_attached.load(std::memory_order_relaxed)) {
                 return;
             }
-            auto              &s   = g_state;
+            auto &s = g_state;
+            if (!registry().enabled<Tag>()) {
+                if (s.last_begin != 0) {
+                    s = {};
+                    take(g_frame);
+                }
+                return;
+            }
             const std::int64_t now = qpc();
             g_present_tid.store(GetCurrentThreadId(), std::memory_order_relaxed);
             sampler::set_present_thread(GetCurrentThreadId());
@@ -311,7 +350,8 @@ namespace hooks {
         }
 
         void present_end() {
-            if (!g_attached.load(std::memory_order_relaxed) || g_state.begin_ticks == 0) {
+            if (!g_attached.load(std::memory_order_relaxed) || !registry().enabled<Tag>() ||
+                g_state.begin_ticks == 0) {
                 return;
             }
             g_state.present_ticks = qpc() - g_state.begin_ticks;

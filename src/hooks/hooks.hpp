@@ -8,6 +8,7 @@
 #include "hooks/frame_stats.hpp"
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
+#include "hooks/job_threads.hpp"
 #include "hooks/texture_streaming.hpp"
 #include "hooks/ultrawide.hpp"
 #include "registry/registry.hpp"
@@ -27,7 +28,8 @@ namespace hooks {
                                game::DisableAimAssistHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
-                               game::AnisotropicFilteringHook>;
+                               game::AnisotropicFilteringHook,
+                               game::JobThreadsHook>;
 
     auto registry() -> Registry<AllHooks> &;
 } // namespace hooks
