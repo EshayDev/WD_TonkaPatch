@@ -8,10 +8,12 @@
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_stats.hpp"
 #include "hooks/hardware_cursor.hpp"
+#include "hooks/hbao_intensity.hpp"
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/job_threads.hpp"
 #include "hooks/online_disconnect.hpp"
+#include "hooks/revered_vigilante.hpp"
 #include "hooks/texture_streaming.hpp"
 #include "hooks/ultrawide.hpp"
 #include "hooks/ulc_weapons.hpp"
@@ -25,12 +27,14 @@ namespace hooks {
                                game::DigitalAudioHook,
                                game::FlipModelHook,
                                game::DlaaHook,
+                               game::HbaoIntensityHook,
                                game::UltrawideHook,
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
                                game::CoatPhysicsHook,
                                game::OnlineDisconnectHook,
                                game::UlcWeaponsHook,
+                               game::ReveredVigilanteHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,

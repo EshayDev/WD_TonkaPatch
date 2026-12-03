@@ -27,6 +27,7 @@
 
 #include "logger.hpp" // IWYU pragma: keep
 
+#include "hooks/hbao_jitter.hpp"
 #include "hooks/hooks.hpp"
 #include "mem/hook.hpp"
 #include "win32/pe.hpp"
@@ -1550,8 +1551,12 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
         // All three are needed: setup also builds the FireUi camera, which
         // must stay unjittered. A missing hook leaves DLAA unjittered.
-        if (addrs.camera_projection_built.has_value() && addrs.scene_camera_setup.has_value() &&
-            addrs.scene_camera_build.has_value()) {
+        const bool hbao_ready = hbao_jitter::install(&jitter_wanted);
+        if (!hbao_ready) {
+            log::get()->warn("DLAA: HBAO+ input hook unavailable; running without camera jitter");
+        }
+        if (hbao_ready && addrs.camera_projection_built.has_value() &&
+            addrs.scene_camera_setup.has_value() && addrs.scene_camera_build.has_value()) {
             auto scene_hook = safetyhook::InlineHook::create(
                 reinterpret_cast<void *>(*addrs.scene_camera_setup),
                 reinterpret_cast<void *>(&detour_scene_camera_setup));

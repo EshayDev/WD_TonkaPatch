@@ -7,13 +7,15 @@
 - Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
 - Replace TXAA with NVIDIA DLAA.
+- Adjust HBAO+ intensity.
 - Correct ultrawide FOV and related HUD positioning.
 - Apply 16x anisotropic filtering to material textures at every texture quality setting.
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
-- Reduce excessive coat flapping at high framerates.
+- Fix coat physics at high framerates.
 - Leave stuck online sessions with a configurable hotkey.
-- Unlock the Gold D50, MP-412 and R-33B weapons.
+- Unlock the Gold D50, MP-412 and R-33B ULC weapons.
+- Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn-speed limits.
 - Use the original menu cursor without framerate lag.
 - Disable the magnetic aim assist.
@@ -44,8 +46,9 @@ cmake --build --preset windows-x64-release
 - [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
 - [cagil99](https://www.nexusmods.com/profile/cagil99) for [High FPS Coat Physics Fix](https://www.nexusmods.com/watchdogs/mods/619).
 - [hardVatsuki](https://www.nexusmods.com/profile/hardVatsuki) for [ULC Weapons](https://www.nexusmods.com/watchdogs/mods/574).
-- [Blasman](https://github.com/Blasman) for [Disconnect from Online Session](https://www.nexusmods.com/watchdogs/mods/319).
+- [Blasman](https://github.com/Blasman) for [Disconnect from Online Session](https://www.nexusmods.com/watchdogs/mods/319) and [Revered Vigilante](https://www.nexusmods.com/watchdogs/mods/406).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
+- [amamayala](https://www.nexusmods.com/profile/amamayala) for [HBAO Plus Intensity Adjustment](https://www.nexusmods.com/watchdogs/mods/515).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
 - [cursey](https://github.com/cursey) for [safetyhook](https://github.com/cursey/safetyhook).

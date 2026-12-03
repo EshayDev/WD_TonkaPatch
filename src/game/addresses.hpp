@@ -44,6 +44,9 @@ namespace game {
         // GetLocalPlayer reference helper's call to the context getter; native
         // entity-ID/string access-ID implementations used by the Lua bindings.
         std::optional<std::uintptr_t> local_player_context_call, add_access_id, has_access_id;
+        // Central reputation incident handler, after loading the native delta
+        // into ESI; R12 is the SReputationProperties resource.
+        std::optional<std::uintptr_t> reputation_incident_delta;
         // WatchDogsFix's display/FOV/HUD sites. The camera FOV is adjusted
         // before projection construction; DLAA jitter is applied afterward.
         std::optional<std::uintptr_t> active_resolution, camera_fov, phone_fov;
@@ -122,8 +125,7 @@ namespace game {
         {.name   = "UDP_RECEIVE_COMPLETE",
          .field  = &Addresses::udp_receive_complete,
          .offset = 7,
-         .bytes =
-             "48 8B 83 A8 00 00 00 8B 48 0C 85 FF 75 03 89 4E 18 8B 03 85 C0 74 05 83 F8 01"},
+         .bytes  = "48 8B 83 A8 00 00 00 8B 48 0C 85 FF 75 03 89 4E 18 8B 03 85 C0 74 05 83 F8 01"},
         {.name   = "LOCAL_PLAYER_CONTEXT_CALL",
          .field  = &Addresses::local_player_context_call,
          .offset = 9,
@@ -137,6 +139,11 @@ namespace game {
          .field = &Addresses::has_access_id,
          .bytes =
              "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00"},
+        {.name   = "REPUTATION_INCIDENT_DELTA",
+         .field  = &Addresses::reputation_incident_delta,
+         .offset = 5,
+         .bytes =
+             "41 8B 74 24 28 41 8B 1E 41 83 CD FF 48 85 C9 74 ? E8 ? ? ? ? 84 C0 74 ? 85 F6 79"},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =
