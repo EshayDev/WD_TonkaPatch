@@ -2,6 +2,7 @@
 
 #include "hooks/anisotropic_filtering.hpp"
 #include "hooks/background_play.hpp"
+#include "hooks/coat_physics.hpp"
 #include "hooks/dlaa.hpp"
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
@@ -25,6 +26,7 @@ namespace hooks {
                                game::UltrawideHook,
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
+                               game::CoatPhysicsHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,

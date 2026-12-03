@@ -46,6 +46,9 @@ namespace game {
         // CDriverGame update: JNZ past the automatic pause-menu request after
         // comparing the window-active byte at +1C1h with zero (bpl).
         std::optional<std::uintptr_t> focus_loss_pause;
+        // Mesh-cloth solver entry and its type-0 pose reconstruction call.
+        // Secondary-motion setup: MULSS xmm1,[1/30], with actual frame dt in xmm8.
+        std::optional<std::uintptr_t> cloth_step, cloth_pose_call, secondary_motion_compensation;
         // WatchDogsFix's display/FOV/HUD sites. The camera FOV is adjusted
         // before projection construction; DLAA jitter is applied afterward.
         std::optional<std::uintptr_t> active_resolution, camera_fov, phone_fov;
@@ -126,6 +129,20 @@ namespace game {
          .field  = &Addresses::focus_loss_pause,
          .offset = 0x14,
          .bytes = "40 38 AB C2 01 00 00 0F 84 ? ? ? ? 40 38 AB C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D"},
+        {.name  = "CLOTH_STEP",
+         .field = &Addresses::cloth_step,
+         .bytes =
+             "48 89 6C 24 20 56 57 41 56 48 83 EC 40 0F 29 74 24 30 0F 57 F6 4D 8B F1 0F 2E B2 30 01 00 00"},
+        {.name   = "CLOTH_POSE_CALL",
+         .field  = &Addresses::cloth_pose_call,
+         .offset = 6,
+         .bytes =
+             "48 8B D6 48 8B CF E8 ? ? ? ? 48 8B D6 48 8B CF E8 ? ? ? ? 48 8B D5 48 8B CF E8 ? ? ? ?"},
+        {.name   = "SECONDARY_MOTION_COMPENSATION",
+         .field  = &Addresses::secondary_motion_compensation,
+         .offset = 0x1A,
+         .bytes =
+             "48 8B 05 ? ? ? ? F2 0F 5A 40 70 0F 28 C8 F3 0F 58 05 ? ? ? ? 0F 2F C6 F3 0F 59 0D ? ? ? ?"},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =
