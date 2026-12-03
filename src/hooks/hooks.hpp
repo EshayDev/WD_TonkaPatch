@@ -11,8 +11,10 @@
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/job_threads.hpp"
+#include "hooks/online_disconnect.hpp"
 #include "hooks/texture_streaming.hpp"
 #include "hooks/ultrawide.hpp"
+#include "hooks/ulc_weapons.hpp"
 #include "registry/registry.hpp"
 
 namespace hooks {
@@ -27,6 +29,8 @@ namespace hooks {
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
                                game::CoatPhysicsHook,
+                               game::OnlineDisconnectHook,
+                               game::UlcWeaponsHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,

@@ -31,31 +31,24 @@ namespace game {
         // The first construction is the unscaled FireUi camera (+2000 copy).
         std::optional<std::uintptr_t> scene_camera_build;
         std::optional<std::uintptr_t> msaa_mode, resolve_stage, resolve_job, txaa_params;
-        // UI video player play-with-callbacks (sub_7FFBFD9C22B0); only the
-        // Ubisoft logo intro (CPlayVideoIntro) calls it.
-        std::optional<std::uintptr_t> play_intro_video;
-        // CDriverLegalPrepareLoadingScreenOperation update (sub_7FFBFE24A1A0):
-        // holds the savegame disclaimer for its fade-in plus three seconds.
-        std::optional<std::uintptr_t> legal_screen_update;
-        // CDriverUnloadLegalLoadingScreenOperation begin (sub_7FFBFE2305F0):
-        // starts the disclaimer's 1 s fade-out on the loading screen manager.
-        std::optional<std::uintptr_t> legal_screen_unload;
-        // CDriverRemoveBlackScreenOperation begin (sub_7FFBFE2310E0): starts a
-        // 1 s fade from black (boot: into the press-start screen; also loads).
-        std::optional<std::uintptr_t> remove_black_screen;
         // CDriverGame update: JNZ past the automatic pause-menu request after
         // comparing the window-active byte at +1C1h with zero (bpl).
         std::optional<std::uintptr_t> focus_loss_pause;
         // Mesh-cloth solver entry and its type-0 pose reconstruction call.
         // Secondary-motion setup: MULSS xmm1,[1/30], with actual frame dt in xmm8.
         std::optional<std::uintptr_t> cloth_step, cloth_pose_call, secondary_motion_compensation;
+        // CDriverGame update entry; game-thread hotkey and progression work.
+        std::optional<std::uintptr_t> gameplay_update;
+        // UDP receive completion, before loading the completed byte count.
+        std::optional<std::uintptr_t> udp_receive_complete;
+        // GetLocalPlayer reference helper's call to the context getter; native
+        // entity-ID/string access-ID implementations used by the Lua bindings.
+        std::optional<std::uintptr_t> local_player_context_call, add_access_id, has_access_id;
         // WatchDogsFix's display/FOV/HUD sites. The camera FOV is adjusted
         // before projection construction; DLAA jitter is applied afterward.
         std::optional<std::uintptr_t> active_resolution, camera_fov, phone_fov;
         std::optional<std::uintptr_t> interaction_fov, weapon_wheel_position, weapon_wheel_fov;
         std::optional<std::uintptr_t> minimap_icon_scale, minimap_position;
-        // CResourceWatch constructor: after loading the FEU entry's identifier.
-        std::optional<std::uintptr_t> disclaimer_resource;
         // lnx00/game-patches: mouse acceleration, camera delta clamp and
         // driving deadzone branches; magnetic-aim target-list preparation.
         std::optional<std::uintptr_t> mouse_acceleration_call, camera_input_clamp;
@@ -104,27 +97,6 @@ namespace game {
          .field  = &Addresses::camera_projection_built,
          .offset = 0x08,
          .bytes  = "0F 28 C8 E8 ? ? ? ? 45 0F 2F C8 48 8D B3 E0 00 00 00 0F 28 00"},
-        // mov rbp, rdx; mov edx, 4; mov rbx, rcx; lea ecx, [rdx+4Ch] (80-byte callback alloc)
-        {.name   = "PLAY_INTRO_VIDEO",
-         .field  = &Addresses::play_intro_video,
-         .offset = -0x14,
-         .bytes =
-             "48 8B EA BA 04 00 00 00 48 8B D9 8D 4A 4C 41 0F B6 F9 41 0F B6 F0 E8 ? ? ? ? 48 85 C0 74 ? 48 8B 94 24 A8 00 00 00"},
-        // loading screen ready check, then movss xmm1, [rbx+68h] (disclaimer start time)
-        {.name   = "LEGAL_SCREEN_UPDATE",
-         .field  = &Addresses::legal_screen_update,
-         .offset = -0x0E,
-         .bytes  = "48 8B 48 08 48 8B 01 FF 50 40 84 C0 0F 84 ? ? ? ? F3 0F 10 4B 68 0F 2F 0D"},
-        // fade(mgr, 0, 0, 0); set fade-out flag (mov dl, 1); movss xmm1, fade duration
-        {.name  = "LEGAL_SCREEN_UNLOAD",
-         .field = &Addresses::legal_screen_unload,
-         .bytes =
-             "48 83 EC 28 0F 57 C9 48 8B 0D ? ? ? ? 0F 28 D9 0F 28 D1 E8 ? ? ? ? 48 8B 0D ? ? ? ? B2 01 E8 ? ? ? ? 48 8B 0D ? ? ? ? F3 0F 10 0D"},
-        // xorps; mov rax, [x]; ...; mov dword [rax+0D8h], 0; mov rbx, cs:manager
-        {.name  = "REMOVE_BLACK_SCREEN",
-         .field = &Addresses::remove_black_screen,
-         .bytes =
-             "40 53 48 83 EC 20 0F 57 C9 48 8B 05 ? ? ? ? 0F 28 D9 0F 28 D1 C7 80 D8 00 00 00 00 00 00 00 48 8B 1D ? ? ? ? 48 8B CB E8"},
         {.name   = "FOCUS_LOSS_PAUSE",
          .field  = &Addresses::focus_loss_pause,
          .offset = 0x14,
@@ -143,6 +115,28 @@ namespace game {
          .offset = 0x1A,
          .bytes =
              "48 8B 05 ? ? ? ? F2 0F 5A 40 70 0F 28 C8 F3 0F 58 05 ? ? ? ? 0F 2F C6 F3 0F 59 0D ? ? ? ?"},
+        {.name  = "GAMEPLAY_UPDATE",
+         .field = &Addresses::gameplay_update,
+         .bytes =
+             "40 55 48 83 EC 40 48 8B 05 ? ? ? ? 33 ED 0F 29 74 24 20 48 89 5C 24 60 48 8B D9 40 38 68 68"},
+        {.name   = "UDP_RECEIVE_COMPLETE",
+         .field  = &Addresses::udp_receive_complete,
+         .offset = 7,
+         .bytes =
+             "48 8B 83 A8 00 00 00 8B 48 0C 85 FF 75 03 89 4E 18 8B 03 85 C0 74 05 83 F8 01"},
+        {.name   = "LOCAL_PLAYER_CONTEXT_CALL",
+         .field  = &Addresses::local_player_context_call,
+         .offset = 9,
+         .bytes =
+             "40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 85 C0 74 06 48 8B 48 28 EB 04 48 83 C9 FF E8 ? ? ? ? 48 89 03 FF 40 18 48 8B C3"},
+        {.name  = "ADD_ACCESS_ID",
+         .field = &Addresses::add_access_id,
+         .bytes =
+             "40 53 48 83 EC 20 48 89 6C 24 30 48 89 7C 24 40 48 8B EA E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 7B"},
+        {.name  = "HAS_ACCESS_ID",
+         .field = &Addresses::has_access_id,
+         .bytes =
+             "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00"},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =
@@ -173,11 +167,6 @@ namespace game {
         {.name  = "MINIMAP_POSITION",
          .field = &Addresses::minimap_position,
          .bytes = "75 ? 8B 83 A4 08 00 00 39 84 24 80 00 00 00 74 ? 48 8B CB E8"},
-        {.name   = "DISCLAIMER_RESOURCE",
-         .field  = &Addresses::disclaimer_resource,
-         .offset = 4,
-         .bytes =
-             "41 8B 04 24 44 88 AF DD 00 00 00 48 89 9F E0 00 00 00 89 87 D8 00 00 00 0F B6 84 24"},
         {.name  = "MOUSE_ACCELERATION_CALL",
          .field = &Addresses::mouse_acceleration_call,
          .bytes = "E8 ? ? ? ? 48 8B 5F ? 48 8B 5B ? FF 43"},

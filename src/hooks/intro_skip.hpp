@@ -10,9 +10,8 @@
 #include "registry/config_base.hpp"
 #include "registry/hook_traits.hpp"
 
-// Skips the boot intro without touching the video or UI files: the Ubisoft
-// logo video (CPlayVideoIntro) and the savegame disclaimer (the legal loading
-// screen held by CDriverLegalPrepareLoadingScreenOperation).
+// Skips the Ubisoft logo and savegame disclaimer before engine startup,
+// without changing the video or UI files. Requires a restart to toggle.
 namespace game {
     struct IntroSkipHook {};
 } // namespace game
@@ -28,12 +27,7 @@ namespace hooks {
         static constexpr bool             enabled_by_default = true;
 
         static constexpr auto required_patterns = std::array<PatternField, 0> {};
-        static constexpr auto optional_patterns =
-            std::array<PatternField, 5> {&Addrs::play_intro_video,
-                                         &Addrs::disclaimer_resource,
-                                         &Addrs::legal_screen_update,
-                                         &Addrs::legal_screen_unload,
-                                         &Addrs::remove_black_screen};
+        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
 
         using Config = empty_config;
 

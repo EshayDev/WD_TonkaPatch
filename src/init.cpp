@@ -234,6 +234,9 @@ namespace init {
             return hooks::default_parser<bool> {}(value(section, key, fallback));
         };
 
+        if (get_bool("Intro Skip", "Enabled", "true")) {
+            early::install_intro_skip();
+        }
         if (get_bool("Anisotropic Filtering", "Enabled", "true")) {
             early::install_anisotropic_filtering();
         }

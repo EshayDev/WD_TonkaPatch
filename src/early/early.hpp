@@ -8,6 +8,9 @@
 // not exist yet at that point, so each keeps its state here and a registry
 // entry (hooks/early_status.cpp) reports it once logging is up.
 namespace early {
+    // Lyall's intro skips, armed before engine startup.
+    void install_intro_skip();
+
     struct FlipModelSettings {
         bool allow_tearing  = true;
         int  buffer_count   = 0;

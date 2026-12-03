@@ -12,6 +12,8 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Reduce excessive coat flapping at high framerates.
+- Leave stuck online sessions with a configurable hotkey.
+- Unlock the Gold D50, MP-412 and R-33B weapons.
 - Remove mouse acceleration and camera turn-speed limits.
 - Use the original menu cursor without framerate lag.
 - Disable the magnetic aim assist.
@@ -41,6 +43,8 @@ cmake --build --preset windows-x64-release
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
 - [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
 - [cagil99](https://www.nexusmods.com/profile/cagil99) for [High FPS Coat Physics Fix](https://www.nexusmods.com/watchdogs/mods/619).
+- [hardVatsuki](https://www.nexusmods.com/profile/hardVatsuki) for [ULC Weapons](https://www.nexusmods.com/watchdogs/mods/574).
+- [Blasman](https://github.com/Blasman) for [Disconnect from Online Session](https://www.nexusmods.com/watchdogs/mods/319).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
