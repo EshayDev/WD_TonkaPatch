@@ -39,11 +39,15 @@ cmake --build --preset windows-x64-release
 ```
 
 ## Optional ctOS Tower Fast Travel
+Build the data component with Python 3.10+ on Windows, using your game's
+`data_win64` folder:
+
+```powershell
+python tools/build-data.py --data-dir "D:\SteamLibrary\steamapps\common\Watch_Dogs\data_win64" --output build/tower-data
+```
 
 Close the game, back up `patch1.dat` and `patch1.fat` from
-`data_win64`, then replace them with the tower fast travel pair.
-
-Set
+`data_win64`, then replace them with the tower fast travel pair. Then set
 `Enabled=true` under `[Tower Fast Travel]` in `WD_TonkaPatch.ini`.
 
 To revert, close the game, restore both backed-up files and set `Enabled=false`.
