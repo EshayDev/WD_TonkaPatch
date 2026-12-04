@@ -12,6 +12,7 @@
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/job_threads.hpp"
+#include "hooks/network_adapter.hpp"
 #include "hooks/online_disconnect.hpp"
 #include "hooks/revered_vigilante.hpp"
 #include "hooks/texture_streaming.hpp"
@@ -33,6 +34,7 @@ namespace hooks {
                                game::BackgroundPlayHook,
                                game::CoatPhysicsHook,
                                game::OnlineDisconnectHook,
+                               game::NetworkAdapterHook,
                                game::UlcWeaponsHook,
                                game::ReveredVigilanteHook,
                                game::MouseInputHook,

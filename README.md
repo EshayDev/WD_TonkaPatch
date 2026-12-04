@@ -14,6 +14,7 @@
 - Keep the game running when it loses focus.
 - Fix coat physics at high framerates.
 - Leave stuck online sessions with a configurable hotkey.
+- Use the internet-facing network adapter for online play, ignoring virtual and VPN adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
 - Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn-speed limits.
