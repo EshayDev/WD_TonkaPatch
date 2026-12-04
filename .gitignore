@@ -3,6 +3,8 @@
 .vscode/*
 !.vscode/launch.json
 .cache/
+__pycache__/
+*.pyc
 
 # === CMake ===
 CMakeLists.txt.user

@@ -5,6 +5,7 @@
 #include "logger.hpp"
 
 #include "hooks/online_disconnect.hpp"
+#include "hooks/tower_fast_travel.hpp"
 #include "hooks/ulc_weapons.hpp"
 #include "mem/hook.hpp"
 
@@ -18,6 +19,7 @@ namespace hooks::gameplay_update {
                 const auto now = GetTickCount64();
                 online_disconnect::update(now);
                 ulc_weapons::update(now);
+                tower_fast_travel::update(now);
             }
         };
     } // namespace

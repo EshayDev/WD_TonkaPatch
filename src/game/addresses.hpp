@@ -44,6 +44,12 @@ namespace game {
         // GetLocalPlayer reference helper's call to the context getter; native
         // entity-ID/string access-ID implementations used by the Lua bindings.
         std::optional<std::uintptr_t> local_player_context_call, add_access_id, has_access_id;
+        // Native entity-ID inventory/GPS bindings used by optional tower travel.
+        std::optional<std::uintptr_t> entity_reference, inventory_item_count;
+        std::optional<std::uintptr_t> map_point_event, map_marker_popup;
+        // CPDAProfilerApplication initialization, just after storing the
+        // validated SProfilerGlobalSettings pointer (RBX) at +0xD8.
+        std::optional<std::uintptr_t> profiler_settings_loaded;
         // Central reputation incident handler, after loading the native delta
         // into ESI; R12 is the SReputationProperties resource.
         std::optional<std::uintptr_t> reputation_incident_delta;
@@ -139,11 +145,31 @@ namespace game {
          .field = &Addresses::has_access_id,
          .bytes =
              "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00"},
+        {.name  = "ENTITY_REFERENCE",
+         .field = &Addresses::entity_reference,
+         .bytes =
+             "48 89 4C 24 08 48 83 EC 28 48 8B 05 ? ? ? ? 48 85 C0 75 11 E8 ? ? ? ? 48 8B 4C 24 30 48 8B 05 ? ? ? ? 48 8B D1 48 8B C8"},
+        {.name  = "INVENTORY_ITEM_COUNT",
+         .field = &Addresses::inventory_item_count,
+         .bytes =
+             "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B CA E8 ? ? ? ? 48 8B F0 48 85 C0 0F 84 ? ? ? ? 48 8B 4C 24 30 E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 ? 48 83 3D ? ? ? ? 00 75 ? 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 48 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 56 08 48 8B C8 E8 ? ? ? ? FF 4B 18 8B F8"},
+        {.name  = "MAP_POINT_EVENT",
+         .field = &Addresses::map_point_event,
+         .bytes =
+             "48 89 4C 24 08 55 53 56 57 48 8D 6C 24 ? 48 81 EC A8 00 00 00 84 D2 0F 84 ? ? ? ? 48 8D 15"},
+        {.name  = "MAP_MARKER_POPUP",
+         .field = &Addresses::map_marker_popup,
+         .bytes =
+             "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 57 48 8B EC 48 81 EC 80 00 00 00 48 8D 15"},
         {.name   = "REPUTATION_INCIDENT_DELTA",
          .field  = &Addresses::reputation_incident_delta,
          .offset = 5,
          .bytes =
              "41 8B 74 24 28 41 8B 1E 41 83 CD FF 48 85 C9 74 ? E8 ? ? ? ? 84 C0 74 ? 85 F6 79"},
+        {.name   = "PROFILER_SETTINGS_LOADED",
+         .field  = &Addresses::profiler_settings_loaded,
+         .offset = 7,
+         .bytes  = "48 89 9E D8 00 00 00 48 8B 0D ? ? ? ? 48 89 55 07 89 7D EF 48 8B 45 EF"},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =

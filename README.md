@@ -16,6 +16,8 @@
 - Leave stuck online sessions with a configurable hotkey.
 - Use the internet-facing network adapter for online play, ignoring virtual and VPN adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
+- Add optional fast travel to unlocked ctOS towers (requires the data component below).
+- Fix the profiler-view toggle becoming unresponsive at driving speeds.
 - Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn-speed limits.
 - Use the original menu cursor without framerate lag.
@@ -36,6 +38,16 @@ cmake --preset windows-x64-release
 cmake --build --preset windows-x64-release
 ```
 
+## Optional ctOS Tower Fast Travel
+
+Close the game, back up `patch1.dat` and `patch1.fat` from
+`data_win64`, then replace them with the tower fast travel pair.
+
+Set
+`Enabled=true` under `[Tower Fast Travel]` in `WD_TonkaPatch.ini`.
+
+To revert, close the game, restore both backed-up files and set `Enabled=false`.
+
 ## Acknowledgements
 
 - [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
@@ -45,6 +57,8 @@ cmake --build --preset windows-x64-release
 - [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
 - [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
+- [The Silver](https://www.nexusmods.com/profile/TheSilverOne) for [Living_City](https://www.nexusmods.com/watchdogs/mods/81).
+- [Fireboyd78](https://github.com/Fireboyd78) for [DisruptEd](https://github.com/Fireboyd78/DisruptEd).
 - [cagil99](https://www.nexusmods.com/profile/cagil99) for [High FPS Coat Physics Fix](https://www.nexusmods.com/watchdogs/mods/619).
 - [hardVatsuki](https://www.nexusmods.com/profile/hardVatsuki) for [ULC Weapons](https://www.nexusmods.com/watchdogs/mods/574).
 - [Blasman](https://github.com/Blasman) for [Disconnect from Online Session](https://www.nexusmods.com/watchdogs/mods/319) and [Revered Vigilante](https://www.nexusmods.com/watchdogs/mods/406).

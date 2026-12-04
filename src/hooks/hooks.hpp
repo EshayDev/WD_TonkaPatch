@@ -4,6 +4,7 @@
 #include "hooks/background_play.hpp"
 #include "hooks/coat_physics.hpp"
 #include "hooks/dlaa.hpp"
+#include "hooks/driving_profiler.hpp"
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_stats.hpp"
@@ -16,8 +17,9 @@
 #include "hooks/online_disconnect.hpp"
 #include "hooks/revered_vigilante.hpp"
 #include "hooks/texture_streaming.hpp"
-#include "hooks/ultrawide.hpp"
+#include "hooks/tower_fast_travel.hpp"
 #include "hooks/ulc_weapons.hpp"
+#include "hooks/ultrawide.hpp"
 #include "registry/registry.hpp"
 
 namespace hooks {
@@ -36,6 +38,8 @@ namespace hooks {
                                game::OnlineDisconnectHook,
                                game::NetworkAdapterHook,
                                game::UlcWeaponsHook,
+                               game::TowerFastTravelHook,
+                               game::DrivingProfilerHook,
                                game::ReveredVigilanteHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
