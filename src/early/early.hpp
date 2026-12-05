@@ -4,6 +4,10 @@
 
 #include <atomic>
 
+#include <Windows.h>
+
+#include "gamedata/edits.hpp"
+
 // Hooks armed from DllMain, before the game's own code runs. The logger does
 // not exist yet at that point, so each keeps its state here and a registry
 // entry (hooks/early_status.cpp) reports it once logging is up.
@@ -50,6 +54,26 @@ namespace early {
     // Raises the engine's CJobScheduler2 worker request (game: 4).
     void install_job_threads(int workers);
 
+
+    struct GameDataState {
+        enum Status : std::uint32_t { pending, ready, failed };
+
+        bool                       configured = false; // any data feature enabled
+        bool                       armed      = false; // file API hooks in place
+        gamedata::Features         features;
+        std::atomic<std::uint32_t> status {pending};
+        std::atomic<std::uint32_t> opens {0};        // patch1 handles virtualized
+        std::atomic<std::uint64_t> served_reads {0}; // reads answered from memory
+        std::size_t                resources  = 0;
+        bool                       from_cache = false;
+        std::uint32_t              build_ms   = 0;
+        char                       message[512] {}; // failure reason
+    };
+
+    auto game_data_state() -> GameDataState &;
+    // Serves the enabled game-data edits through a virtual data_win64\patch1
+    // (early/game_data.cpp). Game files are never written.
+    void install_game_data(HMODULE module, const gamedata::Features &features);
 
     // Hooks LoadLibraryA so that the game's load of systemdetection64.dll
     // returns this plugin, which exports the same two functions.

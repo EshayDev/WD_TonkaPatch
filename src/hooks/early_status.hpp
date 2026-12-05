@@ -18,6 +18,7 @@ namespace game {
     struct AudioDiagnosticsHook {};
     struct SurroundOutputHook {};
     struct DigitalAudioHook {};
+    struct GameDataHook {};
 } // namespace game
 
 namespace hooks {
@@ -71,6 +72,24 @@ namespace hooks {
 
         static constexpr std::string_view name    = "SurroundOutput";
         static constexpr std::string_view section = "Surround Output";
+
+        static constexpr auto required_patterns = std::array<PatternField, 0> {};
+        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
+
+        using Config = empty_config;
+
+        static auto install(const Addrs &addrs) -> bool;
+    };
+
+    // Reports the game-data edits (early/game_data.cpp). Each feature has its
+    // own INI section, read at launch; this entry has none and is always on.
+    template<>
+    struct HookTraits<game::GameDataHook> {
+        using Addrs        = game::Addresses;
+        using PatternField = std::optional<std::uintptr_t> Addrs::*;
+
+        static constexpr std::string_view name    = "GameData";
+        static constexpr std::string_view section = "";
 
         static constexpr auto required_patterns = std::array<PatternField, 0> {};
         static constexpr auto optional_patterns = std::array<PatternField, 0> {};

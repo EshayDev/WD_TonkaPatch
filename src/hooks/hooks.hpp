@@ -28,6 +28,7 @@ namespace hooks {
                                game::AudioDiagnosticsHook,
                                game::SurroundOutputHook,
                                game::DigitalAudioHook,
+                               game::GameDataHook,
                                game::FlipModelHook,
                                game::DlaaHook,
                                game::HbaoIntensityHook,

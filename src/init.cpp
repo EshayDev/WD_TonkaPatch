@@ -268,6 +268,19 @@ namespace init {
                             : mode == "upmix" ? early::Surround71::upmix
                                               : early::Surround71::side;
         early::install_xaudio(audio);
+
+        // Game-data edits, served from memory as the game reads patch1.
+        gamedata::Features data;
+        data.towers       = get_bool("Tower Fast Travel", "Enabled", "false");
+        data.events       = get_bool("Street Events", "Enabled", "false");
+        const bool crowds = get_bool("Population Density", "Enabled", "false");
+        data.parked_cars  = crowds && get_bool("Population Density", "ParkedCars", "true");
+        data.civilians    = crowds && get_bool("Population Density", "Civilians", "true");
+        data.traffic      = crowds && get_bool("Population Density", "Traffic", "true");
+        data.system_keys  = get_bool("Pawn Shop System Keys", "Enabled", "false");
+        data.ragdoll      = get_bool("Ragdoll Damage", "Enabled", "true");
+        data.stealth_walk = get_bool("Stealth Walk", "Enabled", "true");
+        early::install_game_data(module, data);
     }
 
 #pragma clang diagnostic push

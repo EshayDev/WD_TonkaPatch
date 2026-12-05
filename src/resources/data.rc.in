@@ -1,0 +1,4 @@
+#include "resources/data_resources.hpp"
+
+IDR_TOWER_FAST_TRAVEL_JSON RCDATA "@CMAKE_SOURCE_DIR@/data/tower_fast_travel.json"
+IDR_WORLD_TUNING_JSON      RCDATA "@CMAKE_SOURCE_DIR@/data/world_tuning.json"

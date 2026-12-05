@@ -42,35 +42,6 @@ cmake --preset windows-x64-release
 cmake --build --preset windows-x64-release
 ```
 
-## Optional Data Component
-Some features are game data edits rather than code. Build them with Python 3.10+
-on Windows, using your game's `data_win64` folder:
-
-```powershell
-python tools/build-data.py --data-dir "D:\SteamLibrary\steamapps\common\Watch_Dogs\data_win64" --output build/data
-```
-
-This builds every feature. To pick some, add `--features` with a
-comma-separated list:
-
-- `towers`: fast travel to unlocked ctOS towers. You arrive on the street, where
-  the game would respawn you after a fall from the tower.
-- `events`: vanilla street events such as muggings, pickpockets, ambulances and
-  car accidents happen far more often, and pause during missions.
-- `parked-cars`, `civilians`, `traffic`: higher density. These cost CPU time.
-- `system-keys`: System Keys can be bought at pawn shops, as in Bad Blood.
-- `ragdoll`: lower the damage taken while ragdolled, which is too high at high
-  framerates. The hardest impacts deal 10 instead of up to 60.
-- `stealth-walk`: smooth turning when walking in stealth with a pistol or rifle.
-
-Close the game, back up `patch1.dat` and `patch1.fat` from `data_win64`, then
-replace them with the built pair. If `towers` is included, set `Enabled=true`
-under `[Tower Fast Travel]` in `WD_TonkaPatch.ini`.
-
-To change features later, rebuild from the backed-up originals by adding
-`--base-patch1 "path\to\backup\patch1.fat"`. To revert, close the game,
-restore both backed-up files and set `Enabled=false`.
-
 ## Acknowledgements
 
 - [PlayDay](https://github.com/playday3008) for [PatchFix](https://github.com/playday3008/PatchFix).
