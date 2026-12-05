@@ -1,0 +1,302 @@
+{
+  "_comment": "Field edits from Living_City by The Silver (events, pawn-shop System Keys), TXGT's density mods, Deebz__'s ragdoll damage patch and miru's stealth walk fix as included in Living_City. Each value is [stock, patched]; stock values are verified before patching.",
+  "events": {
+    "resource": "generated/databases/generic/strikingeventmanager_2ce33943.obj",
+    "library": "generated/databases/generic/strikingevent.lib",
+    "time_scale": {
+      "fGlobal": [
+        1.2,
+        100.0
+      ],
+      "fNight": [
+        1.3,
+        100.0
+      ],
+      "fProfiler": [
+        1.7,
+        100.0
+      ],
+      "fVehicle": [
+        1.0,
+        100.0
+      ],
+      "fMission": [
+        0.3,
+        0.0
+      ]
+    },
+    "groups": {
+      "Services": {
+        "stock": [
+          "ES.Ambulance",
+          "ES.FireTruck",
+          "ES.Cop"
+        ],
+        "events": [
+          "ES.Cop",
+          "ES.OnFoot_Cop"
+        ],
+        "cooldown_from": "Crime"
+      },
+      "Crime": {
+        "stock": [
+          "EE.Bottle",
+          "EE.PhoneThief",
+          "EE.Gun",
+          "EE.Punch",
+          "EE.Knife",
+          "EE.Pickpocket"
+        ],
+        "events": [
+          "EE.Bottle",
+          "EE.PhoneThief",
+          "EE.Punch",
+          "EE.Pickpocket",
+          "EE.ATM",
+          "EE.HoldUp",
+          "EE.Gun",
+          "EE.Knife",
+          "ES.OnFoot_Cop",
+          "ES.Cop"
+        ],
+        "cooldown_from": "Services"
+      },
+      "Driver": {
+        "stock": [
+          "Accident.Car"
+        ],
+        "events": [
+          "ES.Cop",
+          "ES.OnFoot_Cop"
+        ]
+      },
+      "Pills": {
+        "stock": [
+          "Pills.PillsDealer"
+        ],
+        "events": [
+          "ES.OnFoot_Cop",
+          "ES.Cop"
+        ]
+      },
+      "rare": {
+        "stock": [
+          "EE.ATM",
+          "EE.HoldUp"
+        ],
+        "events": [
+          "ES.Ambulance",
+          "ES.FireTruck",
+          "Accident.Car",
+          "ES.Cop",
+          "ES.OnFoot_Cop"
+        ]
+      }
+    }
+  },
+  "density": {
+    "parked-cars": {
+      "resource": "generated/databases/generic/parkedcarsdensity.lib",
+      "fields": [
+        "fDistanceMin",
+        "fDistanceMax"
+      ],
+      "records": {
+        "ParkedCars.10_LowDensity": [
+          [
+            20.0,
+            40.0
+          ],
+          [
+            5.0,
+            6.0
+          ]
+        ],
+        "ParkedCars.20_MediumDensity": [
+          [
+            10.0,
+            20.0
+          ],
+          [
+            1.0,
+            2.0
+          ]
+        ],
+        "ParkedCars.30_HighDensity": [
+          [
+            5.0,
+            10.0
+          ],
+          [
+            0.5,
+            1.0
+          ]
+        ],
+        "ParkedCars.40_MaxDensity": [
+          [
+            5.0,
+            6.0
+          ],
+          [
+            0.1,
+            0.2
+          ]
+        ]
+      }
+    },
+    "civilians": {
+      "resource": "generated/databases/generic/civiliandensity.lib",
+      "fields": [
+        "fDistanceMin",
+        "fDistanceMax"
+      ],
+      "records": {
+        "Civilians.20_MediumDensity": [
+          [
+            20.0,
+            25.0
+          ],
+          [
+            5.0,
+            10.0
+          ]
+        ],
+        "Civilians.30_HighDensity": [
+          [
+            8.0,
+            13.0
+          ],
+          [
+            0.5,
+            1.0
+          ]
+        ],
+        "Civilians.40_VeryHighDensity": [
+          [
+            2.0,
+            5.0
+          ],
+          [
+            0.05,
+            0.1
+          ]
+        ],
+        "Civilians.50_ExtraHighDensity": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.01,
+            0.05
+          ]
+        ]
+      }
+    },
+    "traffic": {
+      "resource": "generated/databases/generic/trafficpatternselector.lib",
+      "fields": [
+        "fMinDistance",
+        "fMaxDistance"
+      ],
+      "records": {
+        "03_LowDensity.Regular": [
+          [
+            80.0,
+            120.0
+          ],
+          [
+            10.0,
+            20.0
+          ]
+        ],
+        "05_MediumDensity.Regular": [
+          [
+            50.0,
+            100.0
+          ],
+          [
+            5.0,
+            10.0
+          ]
+        ],
+        "07_HighDensity.Regular": [
+          [
+            30.0,
+            70.0
+          ],
+          [
+            3.0,
+            6.0
+          ]
+        ],
+        "09_VeryHighDensity.Regular": [
+          [
+            20.0,
+            40.0
+          ],
+          [
+            2.0,
+            4.0
+          ]
+        ]
+      }
+    }
+  },
+  "system_keys": {
+    "resource": "generated/databases/generic/shopsettings.lib",
+    "items": "generated/databases/generic/items.lib",
+    "item": "Tech.Code_Comp",
+    "records": [
+      "PawnShop.Template",
+      "PawnShop.Template.01_Loop",
+      "PawnShop.Template.02_MadMile_NOT_USED",
+      "PawnShop.Template.04_TheWards",
+      "PawnShop.Template.05_BrandonDocks_NOT_USED",
+      "PawnShop.Template.06_ParkerSquare",
+      "PawnShop.Template.07_Pontiac"
+    ],
+    "access": "generated/databases/generic/accessid.lib",
+    "shop_lock": "GangsWarPerks.dlc01_Militiareward1"
+  },
+  "ragdoll": {
+    "resource": "generated/databases/generic/curves.lib",
+    "record": "StimEffectCurves.RagdollDamage",
+    "_comment": "Damage (knot Value y) by knot index; x, tangents and knot types are unchanged.",
+    "knots": {
+      "1": [
+        -0.004274759907275438,
+        0.0
+      ],
+      "2": [
+        -0.004274759907275438,
+        0.0
+      ],
+      "5": [
+        15.0,
+        10.0
+      ],
+      "6": [
+        15.0,
+        10.0
+      ],
+      "7": [
+        60.0,
+        10.0
+      ]
+    }
+  },
+  "stealth_walk": {
+    "resource": "worlds/windy_city/generated/combinedmovefile.bin",
+    "_comment": "PMS value fixups in the pistol (12518EBE) and rifle (EBEEDDAF) stealth walk moves read HeadFacingDiff instead of HeadingFacingDiff.",
+    "moves": [
+      "12518EBE",
+      "EBEEDDAF"
+    ],
+    "offset": 36,
+    "hash": [
+      "847A9CC6",
+      "80A64CC9"
+    ]
+  }
+}

@@ -29,6 +29,7 @@ namespace hooks::tower_fast_travel {
         std::uint64_t     g_next_check     = 0;
         std::uint64_t     g_next_refresh   = 0;
         int               g_reported_count = -1;
+        bool              g_capture_down   = false;
         unsigned int      g_missing_checks = 0;
 
         struct MarkerState {
@@ -71,8 +72,34 @@ namespace hooks::tower_fast_travel {
         }
     } // namespace
 
+    void capture_position() {
+        const int  key  = registry().config<Tag>().capture_key.get();
+        const bool down = key != 0 && (GetAsyncKeyState(key) & 0x8000) != 0;
+        const bool pressed = down && !g_capture_down;
+        g_capture_down     = down;
+        if (!pressed) {
+            return;
+        }
+        const auto *context = g_local_context();
+        const auto  player  = context ? read<std::uint64_t>(context + 0x28) : UINT64_MAX;
+        const auto *pawn    = player != UINT64_MAX ? entity(player) : nullptr;
+        if (!pawn) {
+            log::get()->warn("TowerFastTravel: capture ignored, no local player");
+            return;
+        }
+        // Same entity+0x50 world position read by the GetEntityPosition binding.
+        log::get()->info("TowerFastTravel: capture {:.3f} {:.3f} {:.3f}",
+                         read<float>(pawn + 0x50),
+                         read<float>(pawn + 0x54),
+                         read<float>(pawn + 0x58));
+    }
+
     void update(std::uint64_t now) {
-        if (!g_ready.load(std::memory_order_acquire) || now < g_next_check) {
+        if (!g_ready.load(std::memory_order_acquire)) {
+            return;
+        }
+        capture_position();
+        if (now < g_next_check) {
             return;
         }
         g_next_check        = now + 1000;

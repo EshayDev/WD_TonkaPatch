@@ -5,10 +5,14 @@
 #include <array>
 #include <optional>
 #include <string_view>
+#include <tuple>
 
 #include "game/addresses.hpp"
 #include "registry/config_base.hpp"
 #include "registry/hook_traits.hpp"
+#include "registry/ini_field.hpp"
+
+#include "hooks/online_disconnect.hpp"
 
 namespace game {
     struct TowerFastTravelHook {};
@@ -30,7 +34,12 @@ namespace hooks {
                                          &Addrs::map_point_event,
                                          &Addrs::map_marker_popup};
         static constexpr auto optional_patterns = std::array<PatternField, 0> {};
-        using Config                            = empty_config;
+        struct Config : config_base<Config> {
+            // Logs the local player's position, for choosing arrival points.
+            ini_field<int, disconnect_hotkey_parser> capture_key {section, "CaptureKey", 0};
+            static constexpr std::size_t             field_count = 1;
+            static constexpr auto field_ptrs = std::tuple {&Config::capture_key};
+        };
         static auto install(const Addrs &addrs) -> bool;
     };
 

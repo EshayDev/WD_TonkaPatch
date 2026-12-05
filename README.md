@@ -16,7 +16,11 @@
 - Leave stuck online sessions with a configurable hotkey.
 - Use the internet-facing network adapter for online play, ignoring virtual and VPN adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
-- Add optional fast travel to unlocked ctOS towers (requires the data component below).
+- Add optional fast travel to unlocked ctOS towers.
+- Make vanilla street events far more frequent, and increase pedestrian, traffic and parked-car density.
+- Allow System Keys to be bought at pawn shops.
+- Reduce excessive ragdoll damage at high framerates.
+- Fix rigid turning when walking in stealth with a pistol or rifle.
 - Fix the profiler-view toggle becoming unresponsive at driving speeds.
 - Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn-speed limits.
@@ -38,19 +42,34 @@ cmake --preset windows-x64-release
 cmake --build --preset windows-x64-release
 ```
 
-## Optional ctOS Tower Fast Travel
-Build the data component with Python 3.10+ on Windows, using your game's
-`data_win64` folder:
+## Optional Data Component
+Some features are game data edits rather than code. Build them with Python 3.10+
+on Windows, using your game's `data_win64` folder:
 
 ```powershell
-python tools/build-data.py --data-dir "D:\SteamLibrary\steamapps\common\Watch_Dogs\data_win64" --output build/tower-data
+python tools/build-data.py --data-dir "D:\SteamLibrary\steamapps\common\Watch_Dogs\data_win64" --output build/data
 ```
 
-Close the game, back up `patch1.dat` and `patch1.fat` from
-`data_win64`, then replace them with the tower fast travel pair. Then set
-`Enabled=true` under `[Tower Fast Travel]` in `WD_TonkaPatch.ini`.
+This builds every feature. To pick some, add `--features` with a
+comma-separated list:
 
-To revert, close the game, restore both backed-up files and set `Enabled=false`.
+- `towers`: fast travel to unlocked ctOS towers. You arrive on the street, where
+  the game would respawn you after a fall from the tower.
+- `events`: vanilla street events such as muggings, pickpockets, ambulances and
+  car accidents happen far more often, and pause during missions.
+- `parked-cars`, `civilians`, `traffic`: higher density. These cost CPU time.
+- `system-keys`: System Keys can be bought at pawn shops, as in Bad Blood.
+- `ragdoll`: lower the damage taken while ragdolled, which is too high at high
+  framerates. The hardest impacts deal 10 instead of up to 60.
+- `stealth-walk`: smooth turning when walking in stealth with a pistol or rifle.
+
+Close the game, back up `patch1.dat` and `patch1.fat` from `data_win64`, then
+replace them with the built pair. If `towers` is included, set `Enabled=true`
+under `[Tower Fast Travel]` in `WD_TonkaPatch.ini`.
+
+To change features later, rebuild from the backed-up originals by adding
+`--base-patch1 "path\to\backup\patch1.fat"`. To revert, close the game,
+restore both backed-up files and set `Enabled=false`.
 
 ## Acknowledgements
 
@@ -62,6 +81,9 @@ To revert, close the game, restore both backed-up files and set `Enabled=false`.
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
 - [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
 - [The Silver](https://www.nexusmods.com/profile/TheSilverOne) for [Living_City](https://www.nexusmods.com/watchdogs/mods/81).
+- [TXGT](https://www.nexusmods.com/profile/txgt) for [Variety Pack](https://www.nexusmods.com/watchdogs/mods/30).
+- [Deebz__](https://www.youtube.com/@dummiesboy) for [Ragdoll FPS Damage Fix](https://www.youtube.com/watch?v=UMuu-2GW1tE).
+- [miru](https://discord.com/users/262441995153178625) for [Stealth Walk Movement Fix](https://discord.com/channels/345656208411328514/345749110357229580/830130630153994251).
 - [Fireboyd78](https://github.com/Fireboyd78) for [DisruptEd](https://github.com/Fireboyd78/DisruptEd).
 - [cagil99](https://www.nexusmods.com/profile/cagil99) for [High FPS Coat Physics Fix](https://www.nexusmods.com/watchdogs/mods/619).
 - [hardVatsuki](https://www.nexusmods.com/profile/hardVatsuki) for [ULC Weapons](https://www.nexusmods.com/watchdogs/mods/574).
