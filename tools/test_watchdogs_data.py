@@ -27,9 +27,12 @@ class DataTests(unittest.TestCase):
         data += b'\xfe'+struct.pack('<I',len(data)-start)
         data += b'\xfe'+struct.pack('<I',1)
         obj = BinaryObject(bytes(data))
-        self.assertIs(obj.root.children[0],obj.root.children[1])
+        self.assertEqual(obj.root.children[0],obj.root.children[1])
         self.assertEqual(obj.root.children[0].fields,{crc('a'):b'hello\0',crc('b'):b'hello\0'})
         self.assertEqual(BinaryObject(obj.serialize()).root,obj.root)
+        # A reference is a copy, as in the plugin: editing one use leaves the other.
+        obj.root.children[1].fields[crc('a')] = b'other\0'
+        self.assertEqual(obj.root.children[0].fields[crc('a')],b'hello\0')
 
     def test_v5_shared_hash_list_and_value(self):
         header = b'nbCF'+struct.pack('<HHII',0x4005,0,3,2)

@@ -307,5 +307,3561 @@
       "123382EC",
       "675FE198"
     ]
+  },
+  "puddle_ripples": {
+    "resources": [
+      "graphics/_materials/dmarcoux-m-2011122158208793.material.bin",
+      "graphics/_materials/dmarcoux-m-2011122159420290.material.bin"
+    ],
+    "_comment": "miru's water puddles fix: rain ripples on the WaterPuddle_01A/01B decal materials. Each patch is a u32 material parameter value at offset, preceded by its parameter hash.",
+    "size": 592,
+    "patches": [
+      {
+        "offset": 356,
+        "param": "8CBD9265",
+        "stock": 1,
+        "patched": 2
+      },
+      {
+        "offset": 580,
+        "param": "168AECCB",
+        "stock": 1,
+        "patched": 2
+      }
+    ]
+  },
+  "takedown_dof": {
+    "resource": "generated/databases/generic/cameraframingdatabase.lib",
+    "_comment": "HeySlickThatsMe's Depth of Field During Takedowns: lens depth of field and a wider FOV for the takedown and kill cameras. Per record (text_hidName), child path -> field -> [stock hex, patched hex]; empty hex is an empty stored value. Derived from the mod's file with its exporter's zero-filled empty fields and float rounding left out.",
+    "records": {
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track30": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00009642",
+            "0000A442"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track15": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_ironsight_back2m_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track27": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track26": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.test2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_gun_CSH2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_frotn2m_track9": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_resetpos": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track9": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.KillCamera": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MultiKillCam.OnFoot_KillCam": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00003442",
+            "00005042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bNearDOFEnabled": [
+            "01",
+            ""
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track20": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track11": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_FOV_in": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.Test1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track8": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track7": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track6": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track13": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track18": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track22": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_CSH_light1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track4": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track18": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track11": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle_CSH1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_CSH_light1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track32": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track15": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track17": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track10": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.rotation3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.rotation": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track8": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track12": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track10": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_end": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_civilian_stpcll2m.TD_civilian_stpcll2m_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00003442",
+            "00005042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track33": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_CSH_light1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "VehicleTD.default_vehicleTD": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00003442"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "000000000000C842",
+            "0000000000009643"
+          ],
+          "fFocalLength": [
+            "00009642",
+            "00001643"
+          ],
+          "fLensFstop": [
+            "00003041",
+            "0000A040"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle_CSH2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle_CSH3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track6": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_falldown": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track23": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.rotation2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track12": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_civilian_stpcll2m": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_FOV_out": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.VehicleTD": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_ironsight_back2m_track4": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track6": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track29": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_end": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_ironsight_back2m_track5": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_ironsight_back2m_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track10": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track8": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track13": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track11": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track24": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track7": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track6": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track8": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track16": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_ironsight_back2m_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track16": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track12": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track5": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_CSH_light2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track28": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track5": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track21": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_ironsight_back2m.TD_gun_CSH1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track7": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track4": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track4": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "VehicleTD.FocusOnVehicle_VehicleTD": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00004842",
+            "00002042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000004000000041",
+            "0000000000009643"
+          ],
+          "fFocalLength": [
+            "00009642",
+            "00001643"
+          ],
+          "fLensFstop": [
+            "3333B340",
+            "0000A040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bNearDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_civilian_stpcll2m.TD_civilian_stpcll2m_track3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00003442",
+            "00005042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track31": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.test3": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track17": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00009642",
+            "0000A442"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_strangle2m_FOV_Out": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track25": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track9": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_track5": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.Aiden_end": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track27": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track21": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_civilian_stpcll2m.TD_civilian_stpcll2m_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track26": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008242",
+            "00009042"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track14": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_strangle2m.TD_baton_strangle2m_track7": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track28": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track19": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_generic_FOV_normal": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track5": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track4": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "VehicleTD.OnFoot_VehicleTD": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00003442",
+            "00000C42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "fFocalLength": [
+            "00004843",
+            "00001643"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "0000A040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.Up": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "Test.CSH_medium1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track24": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "0000A042",
+            "0000AE42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic.TD_CSH1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.dlc01_TD_utility_bar_front2m.dlc01_TD_utility_bar_front2m_track25": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track2": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00007042",
+            "00008642"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_baton_front2m.TD_baton_front2m_track1": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFocusLagFar": [
+            "3D0A573E",
+            "9A99193E"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "fLensFocusLagNear": [
+            "EC51B83D",
+            "9A99993E"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      },
+      "MeleeTD.TD_generic": {
+        "GameFramingElement/CameraFOV": {
+          "fFramingFOV": [
+            "00008C42",
+            "00009A42"
+          ]
+        },
+        "GameFramingElement/LensDOF": {
+          "vec2FocusRange": [
+            "0000000000009643",
+            "0000A04000002041"
+          ],
+          "fLensFstop": [
+            "0000B041",
+            "00004040"
+          ],
+          "bLensDOFEnabled": [
+            "",
+            "01"
+          ],
+          "bFarDOFEnabled": [
+            "",
+            "01"
+          ]
+        }
+      }
+    }
   }
 }

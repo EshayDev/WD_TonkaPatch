@@ -5,6 +5,7 @@ Keeps property payloads opaque; never converts guessed XML data types.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
+import copy
 import struct
 import subprocess
 import tempfile
@@ -102,7 +103,8 @@ class BinaryObject:
         start = self.pos
         count, ref = self.descriptor()
         if ref:
-            return self.offsets[start-count] if self.format == 0x4005 else self.refs[count]
+            # A copy, as in the plugin: editing one use must not change the others.
+            return copy.deepcopy(self.offsets[start-count] if self.format == 0x4005 else self.refs[count])
         result = Node(self.u32())
         self.refs.append(result)
         self.offsets[start] = result

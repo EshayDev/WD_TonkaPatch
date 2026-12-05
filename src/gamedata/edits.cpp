@@ -475,11 +475,66 @@ namespace gamedata {
             }
             out[name] = std::move(source);
         }
+
+        // ---- puddle ripples (miru's water puddles fix) --------------------------
+
+        void build_puddle_ripples(const json::Value &spec, const Reader &read, Replacements &out) {
+            for (const auto &resource : spec["resources"].array()) {
+                const auto &name = resource.str();
+                auto        data = read(name);
+                if (data.size() != static_cast<std::size_t>(spec["size"].integer())) {
+                    throw Error("Unexpected puddle material layout in " + name);
+                }
+                for (const auto &patch : spec["patches"].array()) {
+                    const auto at = static_cast<std::size_t>(patch["offset"].integer());
+                    if (u32(data, at - 4) != hex32(patch["param"].str())) {
+                        throw Error("Unexpected puddle material layout in " + name);
+                    }
+                    if (u32(data, at) != static_cast<std::uint32_t>(patch["stock"].integer())) {
+                        throw Error("Puddle material is not stock; restore the original patch1 files");
+                    }
+                    put_u32(data, at, static_cast<std::uint32_t>(patch["patched"].integer()));
+                }
+                out[name] = std::move(data);
+            }
+        }
+
+        // ---- takedown depth of field (HeySlickThatsMe) --------------------------
+
+        void build_takedown_dof(const json::Value &spec, const Reader &read, Replacements &out) {
+            const auto  &name = spec["resource"].str();
+            BinaryObject obj(read(name));
+            auto         records = by_name(obj.root.children, "text_hidName", name);
+            for (const auto &[record, paths] : spec["records"].object()) {
+                auto &root = find(records, record, "camera framing");
+                for (const auto &[path, fields] : paths.object()) {
+                    Node       *node = &root;
+                    std::size_t from = 0;
+                    while (from <= path.size()) {
+                        const auto to = std::min(path.find('/', from), path.size());
+                        node          = &node->child(std::string_view(path).substr(from, to - from));
+                        from          = to + 1;
+                    }
+                    for (const auto &[field, values] : fields.object()) {
+                        auto *value = node->field(field);
+                        if (value == nullptr) {
+                            throw Error("Missing " + field + " in camera framing " + record);
+                        }
+                        if (*value != from_hex(values[0].str())) {
+                            throw Error("Camera framing " + record +
+                                        " is not stock; restore the original patch1 files");
+                        }
+                        *value = from_hex(values[1].str());
+                    }
+                }
+            }
+            out[name] = obj.serialize();
+        }
     } // namespace
 
     auto Features::names() const -> std::vector<std::string> {
         std::vector<std::string> out;
-        const std::array<std::pair<bool, const char *>, 9> all {{{towers, "towers"},
+        const std::array<std::pair<bool, const char *>, 11> all {{{towers, "towers"},
                                                                  {events, "events"},
                                                                  {parked_cars, "parked-cars"},
                                                                  {civilians, "civilians"},
@@ -487,7 +542,9 @@ namespace gamedata {
                                                                  {system_keys, "system-keys"},
                                                                  {ragdoll, "ragdoll"},
                                                                  {stealth_walk, "stealth-walk"},
-                                                                 {phone_zoom, "phone-zoom"}}};
+                                                                 {phone_zoom, "phone-zoom"},
+                                                                 {puddle_ripples, "puddle-ripples"},
+                                                                 {takedown_dof, "takedown-dof"}}};
         for (const auto &[on, name] : all) {
             if (on) {
                 out.emplace_back(name);
@@ -525,6 +582,12 @@ namespace gamedata {
         }
         if (features.phone_zoom) {
             build_phone_zoom(tuning["phone_zoom"], read, out);
+        }
+        if (features.puddle_ripples) {
+            build_puddle_ripples(tuning["puddle_ripples"], read, out);
+        }
+        if (features.takedown_dof) {
+            build_takedown_dof(tuning["takedown_dof"], read, out);
         }
     }
 } // namespace gamedata

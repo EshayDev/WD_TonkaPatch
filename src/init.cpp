@@ -281,6 +281,8 @@ namespace init {
         data.ragdoll      = get_bool("Ragdoll Damage", "Enabled", "true");
         data.stealth_walk = get_bool("Stealth Walk", "Enabled", "true");
         data.phone_zoom   = get_bool("Phone Zoom", "Enabled", "true");
+        data.puddle_ripples = get_bool("Puddle Ripples", "Enabled", "true");
+        data.takedown_dof   = get_bool("Takedown Depth of Field", "Enabled", "false");
         early::install_game_data(module, data);
     }
 

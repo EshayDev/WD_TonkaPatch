@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORLD = 'worlds/windy_city/generated/wlu/wlu_data_world.xml.data.fcb'
 ICONS = 'generated/databases/generic/mapicondescription.lib'
 STATIC = 'worlds/windy_city/generated/objectstaticdata.obj'
-FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk', 'phone-zoom')
+FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk', 'phone-zoom', 'puddle-ripples', 'takedown-dof')
 
 
 def build_towers(read, replacements, sources_used):
@@ -177,6 +177,46 @@ def build_phone_zoom(read, replacements, sources_used, spec):
     return {'replaced_with':source}
 
 
+def build_puddle_ripples(read, replacements, sources_used, spec):
+    for name in spec['resources']:
+        data,sources_used[name] = read(name)
+        data = bytearray(data)
+        if len(data) != spec['size']:
+            raise ValueError(f'Unexpected puddle material layout in {name}')
+        for patch in spec['patches']:
+            at = patch['offset']
+            if struct.unpack_from('<I',data,at-4)[0] != int(patch['param'],16):
+                raise ValueError(f'Unexpected puddle material layout in {name}')
+            if struct.unpack_from('<I',data,at)[0] != patch['stock']:
+                raise ValueError(f'{name} is not stock; restore the original patch1 files')
+            struct.pack_into('<I',data,at,patch['patched'])
+        replacements[name] = bytes(data)
+    return {'materials':spec['resources']}
+
+
+def build_takedown_dof(read, replacements, sources_used, spec):
+    name = spec['resource']
+    data,sources_used[name] = read(name)
+    obj = BinaryObject(data)
+    records = world_tuning.by_name(obj.root.children,'text_hidName',name)
+    for record,paths in spec['records'].items():
+        if record not in records:
+            raise ValueError(f'Missing camera framing {record}')
+        for path,fields in paths.items():
+            node = records[record]
+            for part in path.split('/'):
+                node = node.child(part)
+            for field,(stock,patched) in fields.items():
+                key = crc(field)
+                if key not in node.fields:
+                    raise ValueError(f'Missing {field} in camera framing {record}')
+                if node.fields[key] != bytes.fromhex(stock):
+                    raise ValueError(f'Camera framing {record} is not stock; restore the original patch1 files')
+                node.fields[key] = bytes.fromhex(patched)
+    replacements[name] = obj.serialize()
+    return {'records':len(spec['records'])}
+
+
 def build(data_dir, output, features=FEATURES, base_patch1=None):
     data_dir, output = Path(data_dir).resolve(), Path(output).resolve()
     if output == data_dir or data_dir in output.parents:
@@ -211,6 +251,10 @@ def build(data_dir, output, features=FEATURES, base_patch1=None):
         details['stealth-walk'] = build_stealth_walk(read,replacements,sources_used,tuning['stealth_walk'])
     if 'phone-zoom' in features:
         details['phone-zoom'] = build_phone_zoom(read,replacements,sources_used,tuning['phone_zoom'])
+    if 'puddle-ripples' in features:
+        details['puddle-ripples'] = build_puddle_ripples(read,replacements,sources_used,tuning['puddle_ripples'])
+    if 'takedown-dof' in features:
+        details['takedown-dof'] = build_takedown_dof(read,replacements,sources_used,tuning['takedown_dof'])
 
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='tonkapatch-data-',dir=output) as temp:
