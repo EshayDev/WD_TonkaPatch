@@ -22,16 +22,17 @@ namespace gamedata {
         bool system_keys  = false;
         bool ragdoll      = false;
         bool stealth_walk = false;
+        bool phone_zoom   = false;
 
         [[nodiscard]] auto any() const -> bool {
             return towers || events || parked_cars || civilians || traffic || system_keys ||
-                   ragdoll || stealth_walk;
+                   ragdoll || stealth_walk || phone_zoom;
         }
         [[nodiscard]] auto names() const -> std::vector<std::string>;
     };
 
     // Reads a resource by archive path from the baseline (patch1, patch,
-    // common, then the world archive), or throws.
+    // common, the world archive, then videos), or throws.
     using Reader = std::function<Bytes(const std::string &)>;
     // Archive path -> new resource bytes.
     using Replacements = std::map<std::string, Bytes>;

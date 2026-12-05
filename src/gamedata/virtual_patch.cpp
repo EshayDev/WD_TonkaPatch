@@ -15,8 +15,11 @@ namespace gamedata {
         constexpr std::uint32_t k_cache_magic   = 0x44475054; // "TPGD"
         constexpr std::uint32_t k_cache_version = 1;
         // Archives the baseline is read from, highest priority first.
-        constexpr std::array<std::string_view, 4> k_sources {
-            "patch1.fat", "patch.fat", "common.fat", "worlds/windy_city/windy_city.fat"};
+        constexpr std::array<std::string_view, 5> k_sources {"patch1.fat",
+                                                             "patch.fat",
+                                                             "common.fat",
+                                                             "worlds/windy_city/windy_city.fat",
+                                                             "videos.fat"};
 
         struct Fnv {
             std::uint64_t value = 0xCBF29CE484222325ULL;

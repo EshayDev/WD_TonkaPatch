@@ -21,6 +21,7 @@
 - Allow System Keys to be bought at pawn shops.
 - Reduce excessive ragdoll damage at high framerates.
 - Fix rigid turning when walking in stealth with a pistol or rifle.
+- Fix the phone zoom-out animation rarely playing after a respawn.
 - Fix the profiler-view toggle becoming unresponsive at driving speeds.
 - Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn-speed limits.
@@ -53,7 +54,7 @@ cmake --build --preset windows-x64-release
 - [Gibbed](https://github.com/gibbed) for [Gibbed's Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
 - [The Silver](https://www.nexusmods.com/profile/TheSilverOne) for [Living_City](https://www.nexusmods.com/watchdogs/mods/81).
 - [TXGT](https://www.nexusmods.com/profile/txgt) for [Variety Pack](https://www.nexusmods.com/watchdogs/mods/30).
-- [Deebz__](https://www.youtube.com/@dummiesboy) for [Ragdoll FPS Damage Fix](https://www.youtube.com/watch?v=UMuu-2GW1tE).
+- [Deebz__](https://www.youtube.com/@dummiesboy) for [Ragdoll FPS Damage Fix](https://www.youtube.com/watch?v=UMuu-2GW1tE) and [Phone Zoom Animation Fix](https://discord.com/channels/345656208411328514/345749110357229580/368182790707085332).
 - [miru](https://discord.com/users/262441995153178625) for [Stealth Walk Movement Fix](https://discord.com/channels/345656208411328514/345749110357229580/830130630153994251).
 - [Fireboyd78](https://github.com/Fireboyd78) for [DisruptEd](https://github.com/Fireboyd78/DisruptEd).
 - [cagil99](https://www.nexusmods.com/profile/cagil99) for [High FPS Coat Physics Fix](https://www.nexusmods.com/watchdogs/mods/619).

@@ -280,6 +280,7 @@ namespace init {
         data.system_keys  = get_bool("Pawn Shop System Keys", "Enabled", "false");
         data.ragdoll      = get_bool("Ragdoll Damage", "Enabled", "true");
         data.stealth_walk = get_bool("Stealth Walk", "Enabled", "true");
+        data.phone_zoom   = get_bool("Phone Zoom", "Enabled", "true");
         early::install_game_data(module, data);
     }
 

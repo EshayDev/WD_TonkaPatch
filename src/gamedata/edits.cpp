@@ -457,18 +457,37 @@ namespace gamedata {
             }
             out[name] = std::move(data);
         }
+
+        // ---- phone zoom-out (Deebz__'s Phone Zoom Animation Fix) ----------------
+
+        void build_phone_zoom(const json::Value &spec, const Reader &read, Replacements &out) {
+            const auto &name   = spec["resource"].str();
+            const auto  stock  = read(name);
+            auto        source = read(spec["source"].str());
+            const auto  crc32  = [](const Bytes &data) {
+                return crc(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
+            };
+            if (crc32(stock) != hex32(spec["crc"][0].str())) {
+                throw Error("The loading-ending video is not stock; restore the original patch1 files");
+            }
+            if (crc32(source) != hex32(spec["crc"][1].str())) {
+                throw Error("Unexpected loading video " + spec["source"].str());
+            }
+            out[name] = std::move(source);
+        }
     } // namespace
 
     auto Features::names() const -> std::vector<std::string> {
         std::vector<std::string> out;
-        const std::array<std::pair<bool, const char *>, 8> all {{{towers, "towers"},
+        const std::array<std::pair<bool, const char *>, 9> all {{{towers, "towers"},
                                                                  {events, "events"},
                                                                  {parked_cars, "parked-cars"},
                                                                  {civilians, "civilians"},
                                                                  {traffic, "traffic"},
                                                                  {system_keys, "system-keys"},
                                                                  {ragdoll, "ragdoll"},
-                                                                 {stealth_walk, "stealth-walk"}}};
+                                                                 {stealth_walk, "stealth-walk"},
+                                                                 {phone_zoom, "phone-zoom"}}};
         for (const auto &[on, name] : all) {
             if (on) {
                 out.emplace_back(name);
@@ -503,6 +522,9 @@ namespace gamedata {
         }
         if (features.stealth_walk) {
             build_stealth_walk(tuning["stealth_walk"], read, out);
+        }
+        if (features.phone_zoom) {
+            build_phone_zoom(tuning["phone_zoom"], read, out);
         }
     }
 } // namespace gamedata

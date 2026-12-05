@@ -30,7 +30,7 @@ auto main(int argc, char **argv) -> int {
         gamedata::BuildInput input;
         input.data_dir = argv[1];
         input.cache    = argv[3];
-        input.features = {true, true, true, true, true, true, true, true};
+        input.features = {true, true, true, true, true, true, true, true, true};
         input.towers_spec = towers;
         input.tuning_spec = tuning;
         input.version     = "data-check";

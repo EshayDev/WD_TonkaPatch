@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import struct
 import tempfile
+import zlib
 
 from watchdogs_data import Archive, BinaryObject, Node, crc, path_hash
 import world_tuning
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORLD = 'worlds/windy_city/generated/wlu/wlu_data_world.xml.data.fcb'
 ICONS = 'generated/databases/generic/mapicondescription.lib'
 STATIC = 'worlds/windy_city/generated/objectstaticdata.obj'
-FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk')
+FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk', 'phone-zoom')
 
 
 def build_towers(read, replacements, sources_used):
@@ -164,6 +165,18 @@ def build_stealth_walk(read, replacements, sources_used, spec):
     return {'moves':spec['moves']}
 
 
+def build_phone_zoom(read, replacements, sources_used, spec):
+    name, source = spec['resource'], spec['source']
+    stock,sources_used[name] = read(name)
+    video,sources_used[source] = read(source)
+    if f'{zlib.crc32(stock):08X}' != spec['crc'][0]:
+        raise ValueError(f'{name} is not stock; restore the original patch1 files')
+    if f'{zlib.crc32(video):08X}' != spec['crc'][1]:
+        raise ValueError(f'Unexpected {source}')
+    replacements[name] = video
+    return {'replaced_with':source}
+
+
 def build(data_dir, output, features=FEATURES, base_patch1=None):
     data_dir, output = Path(data_dir).resolve(), Path(output).resolve()
     if output == data_dir or data_dir in output.parents:
@@ -173,7 +186,7 @@ def build(data_dir, output, features=FEATURES, base_patch1=None):
     if not features or unknown:
         raise ValueError(f'Choose features from: {", ".join(FEATURES)}')
     sources = [Archive(Path(base_patch1).resolve() if base_patch1 else data_dir/'patch1.fat')]
-    sources += [Archive(data_dir/p) for p in ['patch.fat','common.fat','worlds/windy_city/windy_city.fat']]
+    sources += [Archive(data_dir/p) for p in ['patch.fat','common.fat','worlds/windy_city/windy_city.fat','videos.fat']]
     def read(name):
         for source in sources:
             data = source.read(name)
@@ -196,6 +209,8 @@ def build(data_dir, output, features=FEATURES, base_patch1=None):
         details['ragdoll'] = build_ragdoll(read,replacements,sources_used,tuning['ragdoll'])
     if 'stealth-walk' in features:
         details['stealth-walk'] = build_stealth_walk(read,replacements,sources_used,tuning['stealth_walk'])
+    if 'phone-zoom' in features:
+        details['phone-zoom'] = build_phone_zoom(read,replacements,sources_used,tuning['phone_zoom'])
 
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='tonkapatch-data-',dir=output) as temp:

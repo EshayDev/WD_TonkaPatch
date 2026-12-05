@@ -298,5 +298,14 @@
       "847A9CC6",
       "80A64CC9"
     ]
+  },
+  "phone_zoom": {
+    "resource": "ui/fire/sources/videos/dominovideos/fullscreen/animation_pda_loading_ending.bik",
+    "source": "ui/fire/sources/videos/dominovideos/fullscreen/animation_pda_loading_03.bik",
+    "_comment": "Deebz__'s Phone Zoom Animation Fix: the 2.1 s loading-ending video is replaced by the 4.7 s loading_03 video, giving the game time to load the phone zoom-out after a respawn. CRC32 of the stock resource and of the source.",
+    "crc": [
+      "123382EC",
+      "675FE198"
+    ]
   }
 }
