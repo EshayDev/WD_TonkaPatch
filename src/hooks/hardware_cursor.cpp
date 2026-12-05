@@ -17,6 +17,7 @@
 #include "hooks/cursor_image.hpp"
 #include "hooks/hooks.hpp"
 #include "win32/pe.hpp"
+#include "mem/inline_hook.hpp"
 
 namespace hooks {
     namespace {
@@ -434,10 +435,8 @@ namespace hooks {
                     device != nullptr) {
                     void *target = vslot(device, kSetCoopLevel);
                     if (target != hooked[0]) {
-                        auto hook = safetyhook::InlineHook::create(target, detours[i]);
-                        if (hook) {
-                            g_coop_hooks[i] = std::move(*hook);
-                            hooked[i]       = target;
+                        if (mem::arm_inline(g_coop_hooks[i], target, detours[i])) {
+                            hooked[i] = target;
                         } else {
                             log::get()->warn("HardwareCursor: could not hook the mouse cooperative level");
                         }
@@ -471,22 +470,19 @@ namespace hooks {
             log::get()->warn("HardwareCursor: original texture unavailable; using Windows arrow");
         }
 
-        auto hook = safetyhook::InlineHook::create(reinterpret_cast<void *>(set_visible),
-                                                   reinterpret_cast<void *>(&detour_set_visible));
-        if (!hook) {
+        if (!mem::arm_inline(g_visible_hook,
+                             reinterpret_cast<void *>(set_visible),
+                             reinterpret_cast<void *>(&detour_set_visible))) {
             log::get()->error("HardwareCursor: failed to hook the UI cursor");
             return false;
         }
-        g_visible_hook = std::move(*hook);
-        auto dispatch  = safetyhook::InlineHook::create(
-            reinterpret_cast<void *>(*addrs.ui_mouse_event),
-            reinterpret_cast<void *>(&detour_dispatch));
-        if (!dispatch) {
+        if (!mem::arm_inline(g_dispatch_hook,
+                             reinterpret_cast<void *>(*addrs.ui_mouse_event),
+                             reinterpret_cast<void *>(&detour_dispatch))) {
             log::get()->error("HardwareCursor: failed to hook the UI mouse events");
             g_visible_hook = {};
             return false;
         }
-        g_dispatch_hook = std::move(*dispatch);
         hook_direct_input();
         log::get()->info("HardwareCursor: menu cursor drawn by Windows");
         return true;

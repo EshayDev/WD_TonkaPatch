@@ -14,6 +14,7 @@
 #include <safetyhook/inline_hook.hpp>
 
 #include "logger.hpp"
+#include "mem/inline_hook.hpp"
 
 namespace hooks::hbao_jitter {
     namespace {
@@ -83,12 +84,8 @@ namespace hooks::hbao_jitter {
             return false;
         }
         g_jitter_active = jitter_active;
-        auto hook       = safetyhook::InlineHook::create(reinterpret_cast<void *>(target),
-                                                         reinterpret_cast<void *>(&set_input));
-        if (!hook) {
-            return false;
-        }
-        g_input_hook = std::move(*hook);
-        return true;
+        return mem::arm_inline(g_input_hook,
+                               reinterpret_cast<void *>(target),
+                               reinterpret_cast<void *>(&set_input));
     }
 } // namespace hooks::hbao_jitter

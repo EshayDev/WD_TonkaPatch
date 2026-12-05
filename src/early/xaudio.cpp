@@ -24,6 +24,7 @@
 #include "early/digital_audio.hpp"
 #include "early/early.hpp"
 #include "early/upmix.hpp"
+#include "mem/inline_hook.hpp"
 
 // Hooks on the game's XAudio2 2.7 instances. Watch_Dogs creates XAudio2
 // through CoCreateInstance (2.7 has no XAudio2Create export), so that is
@@ -564,10 +565,7 @@ namespace early {
                 g_matrix_source.target() == static_cast<std::uint8_t *>(target)) {
                 return; // the submix shares the source voice's implementation
             }
-            auto result = safetyhook::InlineHook::create(target, detour);
-            if (result) {
-                slot = std::move(*result);
-            } else {
+            if (!mem::arm_inline(slot, target, detour)) {
                 log::get()->warn("XAudio2: could not hook {} SetOutputMatrix", what);
             }
         }
@@ -637,12 +635,9 @@ namespace early {
             bool upmixed = SUCCEEDED(hr);
             if (upmixed) {
                 std::call_once(g_submit_once, [&] -> void {
-                    auto result =
-                        safetyhook::InlineHook::create(vslot(*out, source_submit_buffer),
-                                                       reinterpret_cast<void *>(&submit_buffer));
-                    if (result) {
-                        g_submit = std::move(*result);
-                    } else {
+                    if (!mem::arm_inline(g_submit,
+                                         vslot(*out, source_submit_buffer),
+                                         reinterpret_cast<void *>(&submit_buffer))) {
                         log::get()->warn("SurroundOutput: could not hook SubmitSourceBuffer");
                     }
                 });
@@ -857,10 +852,7 @@ namespace early {
 
         auto hook_engine(void *xa) -> void {
             const auto hook = [&](safetyhook::InlineHook &slot, int index, void *detour) -> void {
-                auto result = safetyhook::InlineHook::create(vslot(xa, index), detour);
-                if (result) {
-                    slot = std::move(*result);
-                } else {
+                if (!mem::arm_inline(slot, vslot(xa, index), detour)) {
                     log::get()->warn("XAudio2: could not hook engine slot {}", index);
                 }
             };

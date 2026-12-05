@@ -13,6 +13,7 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/hooks.hpp"
+#include "mem/inline_hook.hpp"
 
 namespace hooks {
     namespace {
@@ -153,12 +154,10 @@ namespace hooks {
         auto
             arm(safetyhook::InlineHook &slot, std::uintptr_t target, void *detour, const char *what)
                 -> bool {
-            auto result = safetyhook::InlineHook::create(reinterpret_cast<void *>(target), detour);
-            if (!result) {
+            if (!mem::arm_inline(slot, reinterpret_cast<void *>(target), detour)) {
                 log::get()->error("TextureStreaming: failed to hook {}", what);
                 return false;
             }
-            slot = std::move(*result);
             return true;
         }
     } // namespace

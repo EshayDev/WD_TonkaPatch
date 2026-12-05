@@ -203,14 +203,22 @@ namespace hooks {
             if (target == reinterpret_cast<void *>(hook)) { // NOLINT
                 return true;
             }
-            auto result =
-                safetyhook::InlineHook::create(target, reinterpret_cast<void *>(hook)); // NOLINT
+            // Disarmed until `orig` is set: the detour calls through it.
+            auto result = safetyhook::InlineHook::create(target,
+                                                         reinterpret_cast<void *>(hook), // NOLINT
+                                                         safetyhook::InlineHook::StartDisabled);
             if (!result) {
                 log::get()->error("FlipModel: failed to hook {} at {}", what, target);
                 return false;
             }
+            orig = result->original<Fn>();
             g_inline_hooks.push_back(std::move(*result));
-            orig = g_inline_hooks.back().original<Fn>();
+            if (!g_inline_hooks.back().enable()) {
+                g_inline_hooks.pop_back();
+                orig = nullptr;
+                log::get()->error("FlipModel: failed to enable the {} hook", what);
+                return false;
+            }
             log::get()->debug("FlipModel: hooked {} (vtable {} slot {} -> {})",
                               what,
                               static_cast<void *>(vtbl),

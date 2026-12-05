@@ -12,6 +12,7 @@
 #include "logger.hpp"
 
 #include "hooks/hooks.hpp"
+#include "mem/inline_hook.hpp"
 #include <safetyhook.hpp>
 
 namespace hooks {
@@ -137,12 +138,10 @@ namespace hooks {
             log::get()->error("NetworkAdapter: getaddrinfo not found");
             return false;
         }
-        auto hook = safetyhook::InlineHook::create(target, reinterpret_cast<void *>(&hook_getaddrinfo));
-        if (!hook) {
+        if (!mem::arm_inline(g_getaddrinfo, target, reinterpret_cast<void *>(&hook_getaddrinfo))) {
             log::get()->error("NetworkAdapter: could not hook getaddrinfo");
             return false;
         }
-        g_getaddrinfo = std::move(*hook);
         log::get()->info("NetworkAdapter: online LAN address follows the internet route (live toggle)");
         return true;
     }

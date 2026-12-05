@@ -31,6 +31,7 @@
 #include "hooks/hooks.hpp"
 #include "mem/hook.hpp"
 #include "win32/pe.hpp"
+#include "mem/inline_hook.hpp"
 
 // Replaces TxaaResolveDX, the TXAA DLL export the game calls from its TXAA
 // pass (Disrupt_b64 sub_7FFBFDE172C0), with NVIDIA DLSS running at native
@@ -179,6 +180,11 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         bool                  g_described       = false; // inputs logged once
         bool                  g_matrices_logged = false;
         bool                  g_small_logged    = false;
+        // Last time the main view (the size DLAA runs at) was resolved, and the
+        // last side-view size logged.
+        ULONGLONG             g_main_seen_ms    = 0;
+        std::pair<UINT, UINT> g_side_logged {};
+        constexpr ULONGLONG   kMainViewGraceMs  = 1000;
         constexpr UINT        kMinDlaaSize      = 256; // smaller resolves stay with TXAA
         int                   g_auto_inverted   = -1;  // depth direction read from the matrix
         std::atomic<bool>     g_failed {false};
@@ -1133,6 +1139,22 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 }
                 return false;
             }
+            // The main view resolves every frame. Another size while it is still
+            // running is a side view (seen at 1024x512 in play); taking it would
+            // rebuild the main feature, and a failure there ends DLAA for the
+            // session. A new size is adopted once the old one has stopped, as
+            // after a resolution change.
+            const ULONGLONG now = GetTickCount64();
+            if (g_sized.color && (w != g_sized.width || h != g_sized.height) &&
+                now - g_main_seen_ms < kMainViewGraceMs) {
+                if (g_side_logged != std::pair {w, h}) {
+                    g_side_logged = {w, h};
+                    log::get()->info("DLAA: leaving a {}x{} side-view resolve to TXAA (main view {}x{})",
+                                     w, h, g_sized.width, g_sized.height);
+                }
+                return false;
+            }
+            g_main_seen_ms = now;
 
             if (!g_described) {
                 g_described = true;
@@ -1494,12 +1516,10 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 log::get()->error("DLAA: {} not exported", export_name);
                 return false;
             }
-            auto result = safetyhook::InlineHook::create(target, detour);
-            if (!result) {
+            if (!mem::arm_inline(slot, target, detour)) {
                 log::get()->error("DLAA: failed to hook {}", export_name);
                 return false;
             }
-            slot = std::move(*result);
             return true;
         }
     } // namespace
@@ -1528,22 +1548,24 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
         if (addrs.msaa_mode && addrs.resolve_stage && addrs.resolve_job && addrs.txaa_params) {
             g_resolve_job = reinterpret_cast<ResolveJob>(*addrs.resolve_job);
-            auto mode = safetyhook::InlineHook::create(reinterpret_cast<void *>(*addrs.msaa_mode),
-                                                       reinterpret_cast<void *>(&detour_msaa_mode));
-            auto stage =
-                safetyhook::InlineHook::create(reinterpret_cast<void *>(*addrs.resolve_stage),
-                                               reinterpret_cast<void *>(&detour_resolve_stage));
-            auto params =
-                safetyhook::InlineHook::create(reinterpret_cast<void *>(*addrs.txaa_params),
-                                               reinterpret_cast<void *>(&detour_txaa_params));
-            if (mode && stage && params) {
-                g_msaa_mode     = std::move(*mode);
-                g_resolve_stage = std::move(*stage);
-                g_txaa_params   = std::move(*params);
+            const bool armed =
+                mem::arm_inline(g_msaa_mode,
+                                reinterpret_cast<void *>(*addrs.msaa_mode),
+                                reinterpret_cast<void *>(&detour_msaa_mode)) &&
+                mem::arm_inline(g_resolve_stage,
+                                reinterpret_cast<void *>(*addrs.resolve_stage),
+                                reinterpret_cast<void *>(&detour_resolve_stage)) &&
+                mem::arm_inline(g_txaa_params,
+                                reinterpret_cast<void *>(*addrs.txaa_params),
+                                reinterpret_cast<void *>(&detour_txaa_params));
+            if (armed) {
                 g_no_msaa_ready = true;
                 log::get()->info(
                     "DLAA: NoMsaa hooks ready (single-sample scene, queued own resolve)");
             } else {
+                g_txaa_params.reset();
+                g_resolve_stage.reset();
+                g_msaa_mode.reset();
                 log::get()->warn("DLAA: NoMsaa hooks failed; retaining MSAA");
             }
         } else {
@@ -1557,11 +1579,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
         if (hbao_ready && addrs.camera_projection_built.has_value() &&
             addrs.scene_camera_setup.has_value() && addrs.scene_camera_build.has_value()) {
-            auto scene_hook = safetyhook::InlineHook::create(
-                reinterpret_cast<void *>(*addrs.scene_camera_setup),
-                reinterpret_cast<void *>(&detour_scene_camera_setup));
-            if (scene_hook) {
-                g_scene_camera_hook = std::move(*scene_hook);
+            if (mem::arm_inline(g_scene_camera_hook,
+                                reinterpret_cast<void *>(*addrs.scene_camera_setup),
+                                reinterpret_cast<void *>(&detour_scene_camera_setup))) {
                 auto select_hook    = mem::make_hook<SelectSceneCamera>(*addrs.scene_camera_build);
                 if (select_hook) {
                     g_scene_build_hook = std::move(*select_hook);
