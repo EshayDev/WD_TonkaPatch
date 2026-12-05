@@ -612,14 +612,14 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             NVSDK_NGX_FeatureCommonInfo info {};
             info.PathListInfo.Path   = paths;
             info.PathListInfo.Length = 1;
-            // With the logger off, NGX gets no other sinks either, so it writes
-            // none of its own log files next to the ASI. The callback must stay
-            // set whenever DisableOtherLoggingSinks is true.
+            // Route NGX messages through our logger without creating NVIDIA log files.
+            // Keep the callback set even with logging off: NGX requires a valid
+            // callback when DisableOtherLoggingSinks is true or initialization fails.
             const bool logging                   = log::get()->should_log(spdlog::level::critical);
             info.LoggingInfo.LoggingCallback     = &ngx_log;
             info.LoggingInfo.MinimumLoggingLevel = logging ? NVSDK_NGX_LOGGING_LEVEL_ON
                                                            : NVSDK_NGX_LOGGING_LEVEL_OFF;
-            info.LoggingInfo.DisableOtherLoggingSinks = !logging;
+            info.LoggingInfo.DisableOtherLoggingSinks = true;
 
             NVSDK_NGX_Result r = NVSDK_NGX_D3D11_Init_with_ProjectID(kNgxProjectId,
                                                                      NVSDK_NGX_ENGINE_TYPE_CUSTOM,
