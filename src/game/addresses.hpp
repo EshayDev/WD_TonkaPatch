@@ -37,6 +37,9 @@ namespace game {
         // Mesh-cloth solver entry and its type-0 pose reconstruction call.
         // Secondary-motion setup: MULSS xmm1,[1/30], with actual frame dt in xmm8.
         std::optional<std::uintptr_t> cloth_step, cloth_pose_call, secondary_motion_compensation;
+        // Locomotion update (sub_7FFBFEF099C0(this, dt)) entry, and its sprint
+        // side push just before it is added to the mover's extra displacement.
+        std::optional<std::uintptr_t> locomotion_update, sprint_side_offset;
         // CDriverGame update entry; game-thread hotkey and progression work.
         std::optional<std::uintptr_t> gameplay_update;
         // UDP receive completion, before loading the completed byte count.
@@ -124,6 +127,16 @@ namespace game {
          .offset = 0x1A,
          .bytes =
              "48 8B 05 ? ? ? ? F2 0F 5A 40 70 0F 28 C8 F3 0F 58 05 ? ? ? ? 0F 2F C6 F3 0F 59 0D ? ? ? ?"},
+        {.name  = "LOCOMOTION_UPDATE",
+         .field = &Addresses::locomotion_update,
+         .bytes =
+             "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC D8 00 00 00 0F 29 70 A8 0F 29 78 98 44 0F 29 40 88 F3 44 0F 10 05 ? ? ? ? 45 33 FF 48 8B F9"},
+        // mov rbx,[rdi+1F8h] (mover) ... test rbx,rbx; jz; at movss xmm1,[...] before the *0.5.
+        {.name   = "SPRINT_SIDE_OFFSET",
+         .field  = &Addresses::sprint_side_offset,
+         .offset = 0x3F,
+         .bytes =
+             "48 8B 9F F8 01 00 00 F3 44 0F 10 25 ? ? ? ? F3 44 0F 59 F0 F3 0F 10 45 ? F3 41 0F 59 FE F3 45 0F 59 CE F3 41 0F 59 F6 F3 0F 59 F8 F3 44 0F 59 C8 F3 0F 59 F0 48 85 DB 0F 84 ? ? ? ? F3 0F 10 0D"},
         {.name  = "GAMEPLAY_UPDATE",
          .field = &Addresses::gameplay_update,
          .bytes =

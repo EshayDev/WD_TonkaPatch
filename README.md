@@ -13,6 +13,7 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Fix coat physics at high framerates.
+- Fix exaggerated sideways movement when sprinting at high framerates.
 - Leave stuck online sessions with a configurable hotkey.
 - Use the internet facing network adapter for online play, ignoring virtual and VPN adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.

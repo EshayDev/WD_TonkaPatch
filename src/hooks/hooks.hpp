@@ -16,6 +16,7 @@
 #include "hooks/network_adapter.hpp"
 #include "hooks/online_disconnect.hpp"
 #include "hooks/revered_vigilante.hpp"
+#include "hooks/sprint_strafe.hpp"
 #include "hooks/texture_streaming.hpp"
 #include "hooks/tower_fast_travel.hpp"
 #include "hooks/ulc_weapons.hpp"
@@ -36,6 +37,7 @@ namespace hooks {
                                game::IntroSkipHook,
                                game::BackgroundPlayHook,
                                game::CoatPhysicsHook,
+                               game::SprintStrafeHook,
                                game::OnlineDisconnectHook,
                                game::NetworkAdapterHook,
                                game::UlcWeaponsHook,
