@@ -42,7 +42,7 @@ namespace hooks {
 
         static constexpr std::string_view name               = "DisableAimAssist";
         static constexpr std::string_view section            = "Disable Aim Assist";
-        static constexpr bool             enabled_by_default = true;
+        static constexpr bool             enabled_by_default = false;
 
         static constexpr auto required_patterns =
             std::array<PatternField, 1> {&Addrs::prepare_aim_assist_targets};

@@ -26,11 +26,12 @@ namespace hooks {
     struct HookTraits<game::DigitalAudioHook> {
         using Addrs        = game::Addresses;
         using PatternField = std::optional<std::uintptr_t> Addrs::*;
-        static constexpr std::string_view                  name    = "DigitalAudio";
-        static constexpr std::string_view                  section = "Digital Audio";
-        static constexpr auto required_patterns                    = std::array<PatternField, 0> {};
-        static constexpr auto optional_patterns                    = std::array<PatternField, 0> {};
-        using Config                                               = empty_config;
+        static constexpr std::string_view                  name        = "DigitalAudio";
+        static constexpr std::string_view                  section     = "Audio Output";
+        static constexpr std::string_view                  enabled_key = "DigitalAudioFix";
+        static constexpr auto required_patterns = std::array<PatternField, 0> {};
+        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
+        using Config                            = empty_config;
         static auto install(const Addrs &addrs) -> bool;
     };
 
@@ -71,7 +72,7 @@ namespace hooks {
         using PatternField = std::optional<std::uintptr_t> Addrs::*;
 
         static constexpr std::string_view name    = "SurroundOutput";
-        static constexpr std::string_view section = "Surround Output";
+        static constexpr std::string_view section = "Audio Output";
 
         static constexpr auto required_patterns = std::array<PatternField, 0> {};
         static constexpr auto optional_patterns = std::array<PatternField, 0> {};

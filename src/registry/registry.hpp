@@ -68,6 +68,15 @@ namespace hooks {
                 return true;
             }
         }
+
+        template<typename Tag>
+        constexpr auto enabled_key() -> std::string_view {
+            if constexpr (requires { HookTraits<Tag>::enabled_key; }) {
+                return HookTraits<Tag>::enabled_key;
+            } else {
+                return "Enabled";
+            }
+        }
     } // namespace detail
 
     template<typename List>
@@ -84,7 +93,7 @@ namespace hooks {
             return std::get<detail::HookState<Tag>>(std::forward<Self>(self).states_);
         }
 
-        // `Enabled` in the hook's own section; an empty section means always on.
+        // `Enabled` (or a custom key) in the hook's section; an empty section means always on.
         // A deleted key falls back to the default rather than keeping the old value.
         template<typename Tag>
         void load(mINI::INIStructure &ini) {
@@ -94,8 +103,9 @@ namespace hooks {
             bool on = true;
             if (!T::section.empty()) {
                 const auto sec = ini.get(std::string(T::section));
-                on             = sec.has("Enabled") ? default_parser<bool> {}(sec.get("Enabled"))
-                                                    : detail::enabled_by_default<Tag>();
+                const auto key = std::string(detail::enabled_key<Tag>());
+                on             = sec.has(key) ? default_parser<bool> {}(sec.get(key))
+                                             : detail::enabled_by_default<Tag>();
             }
             set_enabled<Tag>(on);
         }

@@ -15,7 +15,7 @@
 - Fix coat physics at high framerates.
 - Fix exaggerated sideways movement when sprinting at high framerates.
 - Leave stuck online sessions with a configurable hotkey.
-- Use the internet facing network adapter for online play, ignoring virtual and VPN adapters.
+- Use the active network adapter for online play, ignoring secondary or virtual adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
 - Add fast travel points to unlocked ctOS towers.
 - Make vanilla street events far more frequent.

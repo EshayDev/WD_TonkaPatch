@@ -86,9 +86,9 @@ namespace early {
 
     struct XAudioOptions {
         bool       diagnostics = false; // [Audio Diagnostics] Enabled
-        bool       surround    = false; // [Surround Output] Enabled
-        bool       digital     = false; // [Digital Audio] Enabled
-        Surround71 surround_71 = Surround71::side;
+        bool       surround    = false; // [Audio Output] Enabled
+        bool       digital     = false; // [Audio Output] DigitalAudioFix
+        Surround71 surround_71 = Surround71::upmix;
     };
 
     struct XAudioState {

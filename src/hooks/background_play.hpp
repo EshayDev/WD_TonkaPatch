@@ -21,7 +21,7 @@ namespace hooks {
         using PatternField = std::optional<std::uintptr_t> Addrs::*;
 
         static constexpr std::string_view name               = "BackgroundPlay";
-        static constexpr std::string_view section            = "Background Play";
+        static constexpr std::string_view section            = "Disable Pause on Focus Loss";
         static constexpr bool             enabled_by_default = true;
 
         static constexpr auto required_patterns =

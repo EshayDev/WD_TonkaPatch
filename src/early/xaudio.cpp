@@ -32,7 +32,7 @@
 // function address (the vtables live in XAudio2_7.dll and are shared by every
 // instance).
 //
-// [Audio Diagnostics] only logs. [Surround Output] fixes the main mix: the game
+// [Audio Diagnostics] only logs. [Audio Output] fixes the main mix: the game
 // renders its own 5.1 mix and plays it through one 6ch source voice into a
 // mastering voice it always opens at 6 channels, with an identity matrix. On a
 // 7.1 device XAudio2 then feeds FL FR FC LFE BL BR and leaves the sides silent;
@@ -214,8 +214,8 @@ namespace early {
         //  - Centre goes to the centre speaker, else to FL/FR at -3 dB.
         //  - LFE goes to the LFE channel, else it is dropped (the game also
         //    mixes bass into the main channels).
-        //  - Surrounds go to sides and/or backs (7.1, per [Surround Output]
-        //    Surround71), to whichever pair exists, else to FL/FR at -3 dB.
+        //  - Surrounds go to sides and/or backs (7.1, per [Audio Output]
+        //    SurroundPlacement), to whichever pair exists, else to FL/FR at -3 dB.
         auto layout_matrix(std::uint32_t mask, std::uint32_t channels, Surround71 mode)
             -> std::array<float, 8 * game_channels> {
             std::array<float, 8 * game_channels> m {};
@@ -571,7 +571,7 @@ namespace early {
         }
 
         // A 6ch float 5.1 voice whose only send is a widened 7.1 master, with
-        // [Surround Output] Surround71=Upmix.
+        // [Audio Output] SurroundPlacement=Upmix.
         auto want_upmix(const WAVEFORMATEX *fmt, const VoiceSends *sends) -> bool {
             if (xaudio_state().options.surround_71 != Surround71::upmix || fmt == nullptr ||
                 sends == nullptr || sends->count != 1 ||

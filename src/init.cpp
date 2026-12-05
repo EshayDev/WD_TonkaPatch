@@ -257,16 +257,16 @@ namespace init {
         }
         early::XAudioOptions audio;
         audio.diagnostics = get_bool("Audio Diagnostics", "Enabled", "false");
-        audio.surround    = get_bool("Surround Output", "Enabled", "true");
-        audio.digital     = get_bool("Digital Audio", "Enabled", "true");
-        auto mode         = value("Surround Output", "Surround71", "Side");
+        audio.surround    = get_bool("Audio Output", "Enabled", "true");
+        audio.digital     = get_bool("Audio Output", "DigitalAudioFix", "true");
+        auto mode         = value("Audio Output", "SurroundPlacement", "Upmix");
         for (auto &c : mode) {
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         }
-        audio.surround_71 = mode == "back"    ? early::Surround71::back
-                            : mode == "both"  ? early::Surround71::both
-                            : mode == "upmix" ? early::Surround71::upmix
-                                              : early::Surround71::side;
+        audio.surround_71 = mode == "side"   ? early::Surround71::side
+                            : mode == "back" ? early::Surround71::back
+                            : mode == "both" ? early::Surround71::both
+                                             : early::Surround71::upmix;
         early::install_xaudio(audio);
 
         // Game-data edits, served from memory as the game reads patch1.
@@ -277,10 +277,10 @@ namespace init {
         data.parked_cars  = crowds && get_bool("Population Density", "ParkedCars", "true");
         data.civilians    = crowds && get_bool("Population Density", "Civilians", "true");
         data.traffic      = crowds && get_bool("Population Density", "Traffic", "true");
-        data.system_keys  = get_bool("Pawn Shop System Keys", "Enabled", "false");
+        data.system_keys  = get_bool("Buyable System Keys", "Enabled", "false");
         data.ragdoll      = get_bool("Ragdoll Damage", "Enabled", "true");
         data.stealth_walk = get_bool("Stealth Walk", "Enabled", "true");
-        data.phone_zoom   = get_bool("Phone Zoom", "Enabled", "true");
+        data.phone_zoom   = get_bool("Respawn Animation", "Enabled", "true");
         data.puddle_ripples = get_bool("Puddle Ripples", "Enabled", "true");
         data.takedown_dof   = get_bool("Takedown Depth of Field", "Enabled", "false");
         early::install_game_data(module, data);
