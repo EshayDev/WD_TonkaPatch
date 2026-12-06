@@ -47,6 +47,14 @@ namespace game {
         // GetLocalPlayer reference helper's call to the context getter; native
         // entity-ID/string access-ID implementations used by the Lua bindings.
         std::optional<std::uintptr_t> local_player_context_call, add_access_id, has_access_id;
+        // Optional offline online rewards: RIP-relative singleton loads, native
+        // reward/achievement paths, and the six-perk eligibility branch only.
+        std::optional<std::uintptr_t> reward_session_state, reward_is_multiplayer;
+        std::optional<std::uintptr_t> reward_player_progression, notoriety_perks_refresh;
+        std::optional<std::uintptr_t> notoriety_perk_eligibility, execute_reward_list;
+        std::optional<std::uintptr_t> player_awards_service, award_achievement, tracking_stat;
+        std::optional<std::uintptr_t> reward_node_state, progression_tree_clear;
+        std::optional<std::uintptr_t> notoriety_ui_bar, notoriety_ui_detail;
         // Native entity-ID inventory/GPS bindings used by optional tower travel.
         std::optional<std::uintptr_t> entity_reference, inventory_item_count;
         std::optional<std::uintptr_t> map_point_event, map_marker_popup;
@@ -158,6 +166,53 @@ namespace game {
          .field = &Addresses::has_access_id,
          .bytes =
              "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00"},
+        // CDriverJoinOrCreateSessionSetupOperation: mode service + native
+        // IsInMultiplayer (includes invasions while the base mode is SP).
+        {.name  = "REWARD_SESSION_STATE",
+         .field = &Addresses::reward_session_state,
+         .bytes = "48 8B 0D ? ? ? ? E8 ? ? ? ? 0F B6 E8 E8 ? ? ? ? 48 39 3D"},
+        {.name  = "REWARD_IS_MULTIPLAYER",
+         .field = &Addresses::reward_is_multiplayer,
+         .bytes = "48 83 EC 28 8B 41 2C 83 F8 02 74 ? 83 F8 03 74 ? 83 F8 04"},
+        {.name  = "REWARD_PLAYER_PROGRESSION",
+         .field = &Addresses::reward_player_progression,
+         .bytes = "48 8B 3D ? ? ? ? 41 0F B6 F0 E8 ? ? ? ? 48 8B D8 8B 50 08 48 8B 48 10"},
+        {.name  = "NOTORIETY_PERKS_REFRESH",
+         .field = &Addresses::notoriety_perks_refresh,
+         .bytes = "48 8B C4 44 88 40 18 88 50 10 55 53 57 41 56 48 8D 68 A1 48 81 EC 98 00 00 00"},
+        // After CMP, before JB: do not overwrite the real score in R13D.
+        {.name   = "NOTORIETY_PERK_ELIGIBILITY",
+         .field  = &Addresses::notoriety_perk_eligibility,
+         .offset = 4,
+         .bytes  = "44 3B 6B 08 0F 82 ? ? ? ? 8B 53 0C 3B 15 ? ? ? ? 74 ? 48 8B 0D"},
+        {.name  = "EXECUTE_REWARD_LIST",
+         .field = &Addresses::execute_reward_list,
+         .bytes = "48 89 4C 24 08 53 48 83 EC 30 48 8B CA E8 ? ? ? ? 48 8B D8 48 85 C0 74 58"},
+        {.name  = "PLAYER_AWARDS_SERVICE",
+         .field = &Addresses::player_awards_service,
+         .bytes = "48 8B 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? 48 83 C4 20 5B F3 C3"},
+        {.name  = "AWARD_ACHIEVEMENT",
+         .field = &Addresses::award_achievement,
+         .bytes =
+             "48 89 5C 24 10 48 89 7C 24 18 55 48 8D 6C 24 A9 48 81 EC C0 00 00 00 48 8B F9 48 8D 4A 28"},
+        {.name  = "TRACKING_STAT",
+         .field = &Addresses::tracking_stat,
+         .bytes =
+             "48 89 5C 24 10 48 89 6C 24 18 56 48 83 EC 20 48 8B 1D ? ? ? ? 49 8B E9 49 8B F0 48 85 DB"},
+        // UI-only state calculation, node teardown and notoriety presentation.
+        {.name  = "REWARD_NODE_STATE",
+         .field = &Addresses::reward_node_state,
+         .bytes = "48 8B 06 8B D7 48 8B CE 48 8B 74 24 38 48 83 C4 20 5F 48 FF A0 C0 00 00 00"},
+        {.name  = "PROGRESSION_TREE_CLEAR",
+         .field = &Addresses::progression_tree_clear,
+         .bytes =
+             "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 54 48 83 EC 50 33 ED 48 8B D9"},
+        {.name  = "NOTORIETY_UI_BAR",
+         .field = &Addresses::notoriety_ui_bar,
+         .bytes = "E8 ? ? ? ? 45 33 ED 33 C0 41 8B CD"},
+        {.name  = "NOTORIETY_UI_DETAIL",
+         .field = &Addresses::notoriety_ui_detail,
+         .bytes = "2B D8 85 DB 7F ? 48 8D 15 ? ? ? ? 48 8D 4D"},
         {.name  = "ENTITY_REFERENCE",
          .field = &Addresses::entity_reference,
          .bytes =

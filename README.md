@@ -17,6 +17,7 @@
 - Leave stuck online sessions with a configurable hotkey.
 - Use the active network adapter for online play, ignoring secondary or virtual adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
+- Unlock Notoriety perks and Online Contract rewards without the need for online play.
 - Add fast travel points to unlocked ctOS towers.
 - Make vanilla street events far more frequent.
 - Increase pedestrian, traffic and parked car density.

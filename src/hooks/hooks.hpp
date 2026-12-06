@@ -15,6 +15,7 @@
 #include "hooks/job_threads.hpp"
 #include "hooks/network_adapter.hpp"
 #include "hooks/online_disconnect.hpp"
+#include "hooks/online_rewards.hpp"
 #include "hooks/revered_vigilante.hpp"
 #include "hooks/sprint_strafe.hpp"
 #include "hooks/texture_streaming.hpp"
@@ -41,6 +42,7 @@ namespace hooks {
                                game::OnlineDisconnectHook,
                                game::NetworkAdapterHook,
                                game::UlcWeaponsHook,
+                               game::OnlineRewardsHook,
                                game::TowerFastTravelHook,
                                game::DrivingProfilerHook,
                                game::ReveredVigilanteHook,
