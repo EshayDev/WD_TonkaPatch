@@ -29,6 +29,7 @@
 
 #include "hooks/hbao_jitter.hpp"
 #include "hooks/hooks.hpp"
+#include "hooks/proxy_present.hpp"
 #include "mem/hook.hpp"
 #include "win32/pe.hpp"
 #include "mem/inline_hook.hpp"
@@ -1050,13 +1051,16 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 e);
         }
 
-        // TXAA's resolve, run with DLAA instead.
+        // TXAA's resolve, run with DLAA instead. With inputs_only (DLAA off) it
+        // just builds depth and motion vectors for frame generation and returns
+        // false, leaving the resolve to TXAA.
         auto run(ID3D11DeviceContext      *ctx,
                  ID3D11RenderTargetView   *dst,
                  ID3D11ShaderResourceView *msaa,
                  ID3D11ShaderResourceView *depth,
                  const float              *mvp_current,
-                 const float              *mvp_prior) -> bool {
+                 const float              *mvp_prior,
+                 bool                      inputs_only) -> bool {
             if (dst == nullptr || msaa == nullptr || depth == nullptr || mvp_current == nullptr ||
                 mvp_prior == nullptr) {
                 return false; // not something we can handle; TXAA gets this call
@@ -1234,7 +1238,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             std::array<float, 16> cur_copy {};
             std::memcpy(cur_copy.data(), mvp_current, sizeof(cur_copy));
 
-            if (!ensure_feature(ctx, cfg.preset.get(), depth_inverted)) {
+            if (!inputs_only && !ensure_feature(ctx, cfg.preset.get(), depth_inverted)) {
                 return false;
             }
             // DLSS history carries over only while each frame's prior camera is
@@ -1243,7 +1247,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 !g_have_last ||
                 std::memcmp(mvp_prior, g_last_current.data(), sizeof(g_last_current)) != 0;
 
-            if (msaa_desc.SampleDesc.Count > 1) {
+            if (inputs_only) {
+                // no colour needed
+            } else if (msaa_desc.SampleDesc.Count > 1) {
                 ctx->ResolveSubresource(g_sized.color.Get(), 0, msaa_tex.Get(), 0, msaa_view.Format);
             } else {
                 ctx->CopySubresourceRegion(g_sized.color.Get(),
@@ -1328,6 +1334,23 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 clear_cs(ctx);
             }
 
+            if (proxy_present::wants_inputs()) {
+                streamline_fg::Camera camera;
+                camera.view_proj      = cur_u.m;
+                camera.reproj         = reproj;
+                camera.jitter_x       = jitter_x;
+                camera.jitter_y       = jitter_y;
+                camera.depth_inverted = depth_inverted;
+                camera.reset          = reset;
+                proxy_present::submit_inputs(
+                    ctx, g_sized.depth.Get(), g_sized.mv.Get(), w, h, camera);
+            }
+            if (inputs_only) {
+                g_last_current = cur_copy;
+                g_have_last    = true;
+                return false;
+            }
+
             velocity_probe(ctx,
                            depth,
                            w,
@@ -1408,9 +1431,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                               hooks::registry().enabled<Tag>();
             if (ours) {
                 const std::scoped_lock lock(g_mutex);
-                if (run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior)) {
+                if (run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, false)) {
                     return 0; // TXAA_RETURN_OK
                 }
+            } else if (proxy_present::wants_inputs() && !caller_in_txaa(_ReturnAddress()) &&
+                       !g_failed.load(std::memory_order_relaxed)) {
+                const std::scoped_lock lock(g_mutex);
+                run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, true);
             } else {
                 // Toggled off: start from a clean history when it comes back.
                 const std::scoped_lock lock(g_mutex);
@@ -1482,6 +1509,10 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         void detour_resolve_stage(std::uintptr_t *renderer, std::byte *frame) {
+            if (proxy_present::wants_inputs()) {
+                g_velocity_handle.store(*reinterpret_cast<void **>(frame + 280),
+                                        std::memory_order_relaxed);
+            }
             if (no_msaa() && frame[9] == std::byte {0} && frame[10] == std::byte {0}) {
                 auto *params = reinterpret_cast<std::byte *>(renderer[692]);
                 auto *colour = *reinterpret_cast<void **>(frame + 32);

@@ -7,6 +7,7 @@
 #include "hooks/driving_profiler.hpp"
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
+#include "hooks/frame_generation.hpp"
 #include "hooks/frame_stats.hpp"
 #include "hooks/hardware_cursor.hpp"
 #include "hooks/hbao_intensity.hpp"
@@ -33,6 +34,7 @@ namespace hooks {
                                game::GameDataHook,
                                game::FlipModelHook,
                                game::DlaaHook,
+                               game::FrameGenerationHook,
                                game::HbaoIntensityHook,
                                game::UltrawideHook,
                                game::IntroSkipHook,

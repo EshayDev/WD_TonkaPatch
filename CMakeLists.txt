@@ -26,6 +26,7 @@ include(cmake/deps/Hooking.Patterns.cmake)
 include(cmake/deps/mINI.cmake)
 include(cmake/deps/spdlog.cmake)
 include(cmake/deps/dlss.cmake)
+include(cmake/deps/streamline.cmake)
 
 # ---- Generated version info -------------------------------------------------
 
@@ -59,6 +60,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     mINI
     spdlog::spdlog_header_only
     NGX::SDK
+    Streamline::Headers
     dxgi
     winmm
     ole32

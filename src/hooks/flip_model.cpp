@@ -25,6 +25,7 @@
 #include "early/early.hpp"
 #include "hooks/frame_stats.hpp"
 #include "hooks/hooks.hpp"
+#include "hooks/proxy_present.hpp"
 
 // Port of RogueFlip (a dxgi.dll proxy for AC Rogue) to an in-process hook.
 //
@@ -300,6 +301,8 @@ namespace hooks {
             }
         }
 
+        void hide_present(IUnknown *chain);
+
         auto STDMETHODCALLTYPE hook_create_swap_chain(IDXGIFactory         *f,
                                                       IUnknown             *dev,
                                                       DXGI_SWAP_CHAIN_DESC *desc,
@@ -318,10 +321,30 @@ namespace hooks {
                 desc->SampleDesc.Count,
                 desc->Windowed,
                 desc->Flags);
-            DXGI_SWAP_CHAIN_DESC d = *desc;
+            // Rebuilt from GetDesc of a proxied chain: back to the real window.
+            DXGI_SWAP_CHAIN_DESC orig = *desc;
+            orig.OutputWindow         = proxy_present::real_window(orig.OutputWindow);
+            desc                      = &orig;
+            DXGI_SWAP_CHAIN_DESC d    = orig;
             ChainState           st =
                 modify({d.SwapEffect, d.BufferCount, d.BufferDesc.Format, d.SampleDesc, d.Flags});
+            HWND hidden = nullptr;
+            if (g_settings.frame_generation && d.Windowed != FALSE) {
+                hidden = proxy_present::create(dev,
+                                               d.OutputWindow,
+                                               d.BufferDesc.Width,
+                                               d.BufferDesc.Height,
+                                               d.BufferDesc.Format,
+                                               st.tearing);
+                if (hidden != nullptr) {
+                    d.OutputWindow = hidden;
+                }
+            }
             HRESULT hr = g_create_swap_chain(f, dev, &d, out);
+            if (FAILED(hr) && hidden != nullptr) {
+                proxy_present::cancel();
+                hidden = nullptr;
+            }
             if (FAILED(hr)) {
                 log::get()->warn(
                     "FlipModel: flip-model swap chain failed (0x{:08X}), using the game's original",
@@ -334,7 +357,7 @@ namespace hooks {
                 ++early::flip_model_state().chains_forced;
             }
             if (SUCCEEDED(hr) && *out != nullptr) {
-                if (st.forced) {
+                if (st.forced || hidden != nullptr) {
                     set_game_desc(st,
                                   desc->SwapEffect,
                                   desc->BufferCount,
@@ -343,6 +366,10 @@ namespace hooks {
                                   desc->OutputWindow);
                 }
                 register_chain(*out, dev, st);
+                if (hidden != nullptr) {
+                    proxy_present::attach(*out);
+                    hide_present(*out);
+                }
             }
             --t_in_create;
             return hr;
@@ -367,9 +394,22 @@ namespace hooks {
                 desc->Height,
                 static_cast<int>(desc->Format),
                 desc->Flags);
+            hwnd                    = proxy_present::real_window(hwnd);
             DXGI_SWAP_CHAIN_DESC1 d = *desc;
             ChainState st = modify({d.SwapEffect, d.BufferCount, d.Format, d.SampleDesc, d.Flags});
-            HRESULT    hr = g_create_swap_chain_hwnd(f, dev, hwnd, &d, fs, output, out);
+            HWND       target = hwnd;
+            HWND       hidden = nullptr;
+            if (g_settings.frame_generation && (fs == nullptr || fs->Windowed != FALSE)) {
+                hidden = proxy_present::create(dev, hwnd, d.Width, d.Height, d.Format, st.tearing);
+                if (hidden != nullptr) {
+                    target = hidden;
+                }
+            }
+            HRESULT hr = g_create_swap_chain_hwnd(f, dev, target, &d, fs, output, out);
+            if (FAILED(hr) && hidden != nullptr) {
+                proxy_present::cancel();
+                hidden = nullptr;
+            }
             if (FAILED(hr)) {
                 log::get()->warn(
                     "FlipModel: flip-model swap chain failed (0x{:08X}), using the game's original",
@@ -382,10 +422,14 @@ namespace hooks {
                 ++early::flip_model_state().chains_forced;
             }
             if (SUCCEEDED(hr) && *out != nullptr) {
-                if (st.forced) {
+                if (st.forced || hidden != nullptr) {
                     set_game_desc(st, desc->SwapEffect, desc->BufferCount, desc->Format, desc->Flags, hwnd);
                 }
                 register_chain(*out, dev, st);
+                if (hidden != nullptr) {
+                    proxy_present::attach(*out);
+                    hide_present(*out);
+                }
             }
             --t_in_create;
             return hr;
@@ -458,6 +502,9 @@ namespace hooks {
 
         template<typename Call>
         auto do_present(IDXGISwapChain *sc, UINT sync, UINT flags, Call &&call) -> HRESULT {
+            if (proxy_present::bypass(sc)) {
+                return call(sync, flags); // our D3D12 swap chain, or DLSS-G presenting on it
+            }
             const bool test = (flags & DXGI_PRESENT_TEST) != 0;
             if (!test) {
                 frame_stats::present_begin();
@@ -502,7 +549,10 @@ namespace hooks {
                 }
             }
 
-            const HRESULT hr = call(sync, flags);
+            HRESULT hr = S_OK;
+            if (!proxy_present::present(sc, sync, flags, hr)) {
+                hr = call(sync, flags);
+            }
 
             if (rebind) {
                 if (nrtv != 0 || dsv != nullptr) {
@@ -534,6 +584,59 @@ namespace hooks {
             return do_present(sc, sync, flags, [&](UINT s, UINT f) {
                 return g_present1(sc, s, f, params);
             });
+        }
+
+        // dxgi.dll's own Present of the game's swap chain class, hooks and all.
+        PresentFn  g_dxgi_present  = nullptr;
+        Present1Fn g_dxgi_present1 = nullptr;
+
+        auto STDMETHODCALLTYPE hidden_present(IDXGISwapChain *sc, UINT sync, UINT flags)
+            -> HRESULT {
+            if (!proxy_present::owns(sc)) {
+                return g_dxgi_present(sc, sync, flags);
+            }
+            return do_present(sc, sync, flags, [&](UINT s, UINT f) { return g_present(sc, s, f); });
+        }
+
+        auto STDMETHODCALLTYPE hidden_present1(IDXGISwapChain1               *sc,
+                                               UINT                           sync,
+                                               UINT                           flags,
+                                               const DXGI_PRESENT_PARAMETERS *params) -> HRESULT {
+            if (!proxy_present::owns(sc)) {
+                return g_dxgi_present1(sc, sync, flags, params);
+            }
+            return do_present(sc, sync, flags, [&](UINT s, UINT f) {
+                return g_present1(sc, s, f, params);
+            });
+        }
+
+        // Presenting through D3D12: the game's Present on its own swap chain
+        // must not go through dxgi.dll, where overlays have hooked it. RTSS would
+        // draw on both swap chains, and rebuild its renderer (a D3D11On12 device,
+        // 40 ms inside our Present, its overlay flickering) whenever it went from
+        // the D3D11 one back to the D3D12 one. So this one object gets a vtable of
+        // its own; the class's, which overlays look at, is left alone.
+        // Nor may it call hook_present: RTSS follows the jump out of dxgi.dll and
+        // patches hook_present itself.
+        void hide_present(IUnknown *chain) {
+            ComPtr<IDXGISwapChain1> sc;
+            if (FAILED(chain->QueryInterface(IID_PPV_ARGS(&sc)))) {
+                return;
+            }
+            constexpr std::size_t kSlots = 64; // IDXGISwapChain4 has 41
+            void               ***object = reinterpret_cast<void ***>(sc.Get());
+            void                **vtbl   = *object;
+            if (vtbl[kSwapChainPresent] == reinterpret_cast<void *>(&hidden_present)) { // NOLINT
+                return;
+            }
+            g_dxgi_present  = reinterpret_cast<PresentFn>(vtbl[kSwapChainPresent]);    // NOLINT
+            g_dxgi_present1 = reinterpret_cast<Present1Fn>(vtbl[kSwapChain1Present1]); // NOLINT
+            // Kept for the process. One slot ahead of the table: its RTTI.
+            static std::array<void *, kSlots + 1> copy {};
+            std::copy_n(vtbl - 1, copy.size(), copy.begin());
+            copy.at(1 + kSwapChainPresent)   = reinterpret_cast<void *>(&hidden_present);
+            copy.at(1 + kSwapChain1Present1) = reinterpret_cast<void *>(&hidden_present1);
+            *object                          = copy.data() + 1;
         }
 
         auto STDMETHODCALLTYPE hook_get_buffer(IDXGISwapChain *sc,
@@ -598,6 +701,11 @@ namespace hooks {
             }
             if (!known) {
                 return g_resize_buffers(sc, count, w, h, fmt, flags);
+            }
+            if (w == 0 || h == 0) {
+                // The game's swap chain is on the hidden window when presenting
+                // through D3D12: size it from the real one.
+                proxy_present::resize_size(sc, w, h);
             }
             const int want = g_settings.buffer_count;
             UINT      c    = count;

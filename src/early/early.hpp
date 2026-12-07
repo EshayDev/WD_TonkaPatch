@@ -19,6 +19,7 @@ namespace early {
         bool allow_tearing  = true;
         int  buffer_count   = 0;
         bool rebind_targets = true;
+        bool frame_generation = false; // [Frame Generation]: present through D3D12
     };
 
     struct FlipModelState {

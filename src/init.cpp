@@ -246,6 +246,7 @@ namespace init {
             flip.buffer_count =
                 hooks::default_parser<int> {}(value("Flip Model", "BufferCount", "0"));
             flip.rebind_targets = get_bool("Flip Model", "RebindRenderTargets", "true");
+            flip.frame_generation = get_bool("Frame Generation", "Enabled", "false");
             early::install_flip_model(flip);
         }
         if (get_bool("System Detection", "Enabled", "true")) {

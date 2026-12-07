@@ -1,0 +1,151 @@
+#include "hooks/frame_generation.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+#include <d3d11.h>
+#include <format>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <wrl/client.h>
+
+#include <safetyhook/inline_hook.hpp>
+
+#include "logger.hpp" // IWYU pragma: keep
+
+#include "early/early.hpp"
+#include "hooks/hooks.hpp"
+#include "hooks/proxy_present.hpp"
+#include "hooks/streamline_fg.hpp"
+#include "mem/inline_hook.hpp"
+
+namespace hooks {
+    namespace {
+        using Tag = game::FrameGenerationHook;
+        using Microsoft::WRL::ComPtr;
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wexit-time-destructors"
+#pragma clang diagnostic ignored "-Wglobal-constructors"
+        safetyhook::InlineHook g_kick;
+        safetyhook::InlineHook g_pass;
+
+        // The frame's render passes, for HudDump.
+        std::mutex               g_pass_mutex;
+        std::vector<std::string> g_passes;
+#pragma clang diagnostic pop
+
+        // Main loop (sub_7FFBFE2236A0): hands the frame simulated last to the
+        // renderer (sub_7FFBFD638750), then simulates the next one while that
+        // renders. Sleeping right after the hand-over delays neither the
+        // previous frame's rendering nor the next one's input.
+        auto detour_kick(void *engine) -> std::uintptr_t {
+            streamline_fg::before_kick();
+            const auto result = g_kick.unsafe_call<std::uintptr_t>(engine);
+            streamline_fg::after_kick(registry().config<Tag>().base_fps_cap.get());
+            return result;
+        }
+
+        void record_pass(ID3D11DeviceContext    *ctx,
+                         ID3D11RenderTargetView *rtv,
+                         unsigned                flags,
+                         bool                    backbuffer) {
+            D3D11_TEXTURE2D_DESC          d {};
+            D3D11_RENDER_TARGET_VIEW_DESC v {};
+            ComPtr<ID3D11Resource>        res;
+            ComPtr<ID3D11Texture2D>       tex;
+            rtv->GetDesc(&v);
+            rtv->GetResource(&res);
+            if (SUCCEEDED(res.As(&tex))) {
+                tex->GetDesc(&d);
+            }
+            const std::scoped_lock lock(g_pass_mutex);
+            if (g_passes.size() < 400) {
+                g_passes.push_back(std::format(
+                    "{}{}x{} format {} view {} x{} at {} flags {:X}{}",
+                    backbuffer ? "[BACK BUFFER] " : "",
+                    d.Width,
+                    d.Height,
+                    static_cast<int>(d.Format),
+                    static_cast<int>(v.Format),
+                    d.SampleDesc.Count,
+                    static_cast<const void *>(res.Get()),
+                    flags,
+                    ctx->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED ? " deferred" : ""));
+            }
+        }
+
+        // Binds a pass's render targets (sub_7FFBFDF1CBF0): +10h the D3D11
+        // context, +3Ch clear flags, +78h the first colour target's handle
+        // (+10h a view, else the texture object's view at +38h).
+        auto detour_pass(std::byte *pass) -> std::uintptr_t {
+            if (proxy_present::wants_inputs()) {
+                auto *ctx    = *reinterpret_cast<ID3D11DeviceContext **>(pass + 0x10);
+                auto *handle = *reinterpret_cast<std::byte ***>(pass + 0x78);
+                if (ctx != nullptr && handle != nullptr) {
+                    auto *rtv = reinterpret_cast<ID3D11RenderTargetView *>(handle[2]); // NOLINT
+                    if (rtv == nullptr && handle[0] != nullptr) {                      // NOLINT
+                        rtv = *reinterpret_cast<ID3D11RenderTargetView **>(handle[0] + 0x38);
+                    }
+                    if (rtv != nullptr) {
+                        const bool bb = proxy_present::target_bound(ctx, rtv);
+                        if (proxy_present::dumping()) {
+                            record_pass(ctx, rtv, *reinterpret_cast<unsigned *>(pass + 0x3C), bb);
+                        }
+                    }
+                }
+            }
+            return g_pass.unsafe_call<std::uintptr_t>(pass);
+        }
+    } // namespace
+
+    namespace frame_generation {
+        void frame_presented(bool log_passes) {
+            if (!log_passes) {
+                return;
+            }
+            const std::scoped_lock lock(g_pass_mutex);
+            std::string            text;
+            for (const auto &p : g_passes) {
+                text += "\n    " + p;
+            }
+            log::get()->info("FrameGen: {} passes:{}", g_passes.size(), text);
+            g_passes.clear();
+        }
+    } // namespace frame_generation
+
+    auto HookTraits<Tag>::install(const Addrs &addrs) -> bool {
+        if (!early::flip_model_state().configured) {
+            log::get()->error("FrameGeneration: needs [Flip Model] Enabled=true");
+            return false;
+        }
+        const auto   call = *addrs.frame_kick_call;
+        std::int32_t rel  = 0;
+        std::memcpy(&rel, reinterpret_cast<const void *>(call + 1), sizeof(rel));
+        const auto target = call + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+        if (!mem::arm_inline(g_kick,
+                             reinterpret_cast<void *>(target),
+                             reinterpret_cast<void *>(&detour_kick))) {
+            log::get()->error("FrameGeneration: failed to hook the main loop");
+            return false;
+        }
+        if (addrs.pass_begin.has_value() &&
+            !mem::arm_inline(g_pass,
+                             reinterpret_cast<void *>(*addrs.pass_begin),
+                             reinterpret_cast<void *>(&detour_pass))) {
+            log::get()->warn("FrameGeneration: failed to hook render passes; no HUD-less picture");
+        }
+        // Depth and motion vectors come from the DLAA hook's TXAA resolve; with
+        // DLAA off it only passes them on.
+        if (!registry().installed<game::DlaaHook>() &&
+            !HookTraits<game::DlaaHook>::install(addrs)) {
+            log::get()->error("FrameGeneration: no TXAA resolve hook, so no depth or motion");
+            return false;
+        }
+        log::get()->info(
+            "FrameGeneration: Reflex runs at frame start; needs TXAA selected in the game");
+        return true;
+    }
+} // namespace hooks

@@ -82,6 +82,9 @@ namespace game {
         // (sub_7FFBFFDB6880): mouse events with integer stage coordinates.
         std::optional<std::uintptr_t> ui_cursor_set_visible, ui_cursor_get_position;
         std::optional<std::uintptr_t> ui_mouse_event;
+        // Main loop's call handing the simulated frame to the renderer, and the
+        // D3D11 layer's begin-pass (binds and clears a pass's targets).
+        std::optional<std::uintptr_t> frame_kick_call, pass_begin;
     };
 
     struct ScanEntry {
@@ -303,5 +306,15 @@ namespace game {
          .field = &Addresses::ui_mouse_event,
          .bytes =
              "40 53 48 83 EC 30 8B 42 38 48 8B DA 83 F8 08 0F 84 ? ? ? ? 83 F8 10 74 ? 83 F8 20 74 ? 3D 00 00 10 00"},
+        // mov byte [rdi+1C4h], 1; mov rcx, rbx; call; ...; call [rax+38h] (update)
+        {.name   = "FRAME_KICK_CALL",
+         .field  = &Addresses::frame_kick_call,
+         .offset = 10,
+         .bytes =
+             "C6 87 C4 01 00 00 01 48 8B CB E8 ? ? ? ? 48 8B 07 48 8B CF 66 C7 87 C3 01 00 00 00 00 FF 50 38"},
+        {.name  = "PASS_BEGIN",
+         .field = &Addresses::pass_begin,
+         .bytes =
+             "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 55 41 56 48 83 EC 60 8B 41 24 48 8B 51 08 C6 41 20 01"},
     });
 } // namespace game
