@@ -5,10 +5,20 @@
 #include <Windows.h>
 
 #include "early/early.hpp"
+#include "game/addresses.hpp"
 #include "mem/protect.hpp"
 #include "mem/signatures.hpp"
 
 namespace early {
+    auto find_job_worker_default() -> std::expected<std::uintptr_t, std::string> {
+        if (game::is_asia_106329()) {
+            constexpr auto asia_job_worker_pattern =
+                "44 88 A3 9C 00 00 00 C7 83 A0 00 00 00 04 00 00 00 48 89 43 10";
+            return patterns::find_unique("JOB_WORKER_DEFAULT", asia_job_worker_pattern, 13);
+        }
+        return patterns::find_unique("JOB_WORKER_DEFAULT", job_worker_pattern, 0x15);
+    }
+
     auto job_threads_state() -> JobThreadsState & {
         static JobThreadsState state;
         return state;
@@ -23,7 +33,7 @@ namespace early {
         auto &st      = job_threads_state();
         st.configured = true;
         st.workers    = static_cast<std::uint32_t>(std::clamp(workers, 2, 32));
-        auto site     = patterns::find_unique("JOB_WORKER_DEFAULT", job_worker_pattern, 0x15);
+        auto site     = find_job_worker_default();
         if (!site) {
             strncpy_s(st.error, site.error().c_str(), _TRUNCATE);
             return;

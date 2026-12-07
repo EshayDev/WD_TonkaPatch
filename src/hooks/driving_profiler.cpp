@@ -23,10 +23,11 @@ namespace hooks {
                 // CPDAProfilerApplication initialization, after the validated
                 // SProfilerGlobalSettings pointer is stored at application+0xD8.
                 // RBX is the loaded settings resource, not the application.
-                if (regs.rbx == 0) {
+                const auto settings = game::is_vmpless() ? regs.rax : regs.rbx;
+                if (settings == 0) {
                     return;
                 }
-                auto *field = reinterpret_cast<void *>(regs.rbx + 0x20);
+                auto *field = reinterpret_cast<void *>(settings + 0x20);
                 float original;
                 std::memcpy(&original, field, sizeof(original));
                 if (!std::isfinite(original) || original < 0.0f) {

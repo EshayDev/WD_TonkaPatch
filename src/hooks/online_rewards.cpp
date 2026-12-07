@@ -89,8 +89,10 @@ namespace hooks::online_rewards {
                 // R13D remains the REAL score. Only the eligibility branch
                 // for a known perk is changed; no score getter/setter or
                 // rank calculation is intercepted.
-                const auto key =
-                    read<std::uint32_t>(reinterpret_cast<const std::uint8_t *>(regs.rbx) + 0x0C);
+                const auto *perk = game::is_vmpless()
+                    ? read<const std::uint8_t *>(reinterpret_cast<const std::uint8_t *>(regs.rsp + 0x30))
+                    : reinterpret_cast<const std::uint8_t *>(regs.rbx);
+                const auto key = read<std::uint32_t>(perk + 0x0C);
                 if (std::ranges::find(data::perks, key) != data::perks.end()) {
                     regs.rflags &= ~std::uint64_t {1}; // clear carry: don't take JB
                 }
@@ -105,7 +107,8 @@ namespace hooks::online_rewards {
                 }
                 // UI tree node in RSI, final visual state in EDI (RVA 115B632).
                 // Its resource is the original playerprogressionnode.lib entry.
-                const auto *node     = reinterpret_cast<const std::uint8_t *>(regs.rsi);
+                const auto *node = reinterpret_cast<const std::uint8_t *>(
+                    game::is_vmpless() ? regs.rcx : regs.rsi);
                 const auto *resource = read<const std::uint8_t *>(node + 208);
                 if (!resource) {
                     return;
@@ -126,7 +129,8 @@ namespace hooks::online_rewards {
                 const auto *context = g_local_context();
                 const auto  player  = context ? read<std::uint64_t>(context + 0x28) : UINT64_MAX;
                 if (player != UINT64_MAX && g_has_access(player, reward.access)) {
-                    regs.rdi = 3; // native UI "unlocked" state; no progression/stat writes
+                    auto &state = game::is_vmpless() ? regs.rdx : regs.rdi;
+                    state = 3; // native UI "unlocked" state; no progression/stat writes
                 }
             }
         };
@@ -148,13 +152,15 @@ namespace hooks::online_rewards {
                 if (!override_perks()) {
                     return;
                 }
-                const auto *detail     = reinterpret_cast<const std::uint8_t *>(regs.r13);
+                const auto *detail = game::is_vmpless()
+                    ? read<const std::uint8_t *>(reinterpret_cast<const std::uint8_t *>(regs.rsp + 0x1E0))
+                    : reinterpret_cast<const std::uint8_t *>(regs.r13);
                 const auto *descriptor = read<const std::uint8_t *>(detail + 232);
                 if (descriptor && read<std::uint32_t>(descriptor + 56) == 4 &&
                     read<std::uint32_t>(descriptor) < data::perks.size()) {
                     // Native SUB EBX,EAX below computes "points still needed".
                     // Equal operands hide that requirement for an unlocked perk.
-                    regs.rax = static_cast<std::uint32_t>(regs.rbx);
+                    regs.rax = static_cast<std::uint32_t>(game::is_vmpless() ? regs.rcx : regs.rbx);
                 }
             }
         };

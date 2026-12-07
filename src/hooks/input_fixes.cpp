@@ -65,7 +65,9 @@ namespace hooks {
         std::array<BytePatch, 3>              patches {{
             {*addrs.mouse_acceleration_call, no_acceleration},
             {*addrs.camera_input_clamp, no_clamp},
-            {*addrs.driving_mouse_deadzone, no_driving_deadzone},
+            {*addrs.driving_mouse_deadzone, game::is_vmpless()
+                ? std::span<const std::uint8_t>(no_clamp)
+                : std::span<const std::uint8_t>(no_driving_deadzone)},
         }};
         if (!apply_patches(patches)) {
             return false;

@@ -20,6 +20,22 @@ namespace game {
         return GetModuleHandleW(module_name);
     }
 
+    inline bool engine_matches(DWORD timestamp, DWORD image_size) {
+        const auto *base = reinterpret_cast<const std::byte *>(module());
+        if (!base) {
+            return false;
+        }
+        const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+        const auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
+        return nt->FileHeader.TimeDateStamp == timestamp && nt->OptionalHeader.SizeOfImage == image_size;
+    }
+
+    inline bool is_asia_106329() { return engine_matches(0x543589C5, 0x7EE1000); }
+    inline bool is_vmpless() {
+        static const bool matched = engine_matches(0x5BE5AA1A, 0x4ED6000);
+        return matched;
+    }
+
     struct Addresses {
         // Camera update (sub_7FFBFDF30D60), right after it builds a perspective
         // projection with sub_7FFBFDF128D0: rax = the projection, rbx = camera.
@@ -92,6 +108,10 @@ namespace game {
         std::optional<std::uintptr_t> Addresses::*field;
         std::ptrdiff_t                            offset {};
         std::string_view                          bytes;
+        std::string_view                          asia_bytes {};
+        std::string_view                          vmpless_bytes {};
+        std::ptrdiff_t                            vmpless_offset {};
+        bool                                      follow_call {};
     };
 
     inline constexpr auto scan_entries = std::to_array<ScanEntry>({
@@ -101,13 +121,15 @@ namespace game {
              "8B 89 54 0D 00 00 E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 8B 81"},
         {.name  = "RESOLVE_STAGE",
          .field = &Addresses::resolve_stage,
-         .bytes = "48 83 EC 58 80 7A ? ? 4C 8B D2"},
+         .bytes = "48 83 EC 58 80 7A ? ? 4C 8B D2",
+         .asia_bytes = "48 83 EC 68 80 7A 0A 00 4C 8B D1 75 0A 80 7A 09 00"},
         {.name  = "RESOLVE_JOB",
          .field = &Addresses::resolve_job,
          .bytes = "48 89 6C 24 ? 57 41 54 41 55 41 56 41 57 48 83 EC 50 44 0F B6 A4 24"},
         {.name  = "TXAA_PARAMS",
          .field = &Addresses::txaa_params,
-         .bytes = "40 53 48 83 EC 20 48 8B D9 44 89 41"},
+         .bytes = "40 53 48 83 EC 20 48 8B D9 44 89 41",
+         .asia_bytes = "41 BA 01 00 00 00 44 89 41 04 44 89 51 08 84 D2 74 19 48 8B 81 B0 00 00 00"},
         {.name  = "SCENE_CAMERA_BUILD",
          .field = &Addresses::scene_camera_build,
          .bytes = "E8 ? ? ? ? 41 80 7C 24 4C 00 74 ? 49 8B 45 18 83 B8 A0 00 00 00 00"},
@@ -123,7 +145,9 @@ namespace game {
         {.name   = "FOCUS_LOSS_PAUSE",
          .field  = &Addresses::focus_loss_pause,
          .offset = 0x14,
-         .bytes = "40 38 AB C2 01 00 00 0F 84 ? ? ? ? 40 38 AB C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D"},
+         .bytes = "40 38 ? C2 01 00 00 0F 84 ? ? ? ? 40 38 ? C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D",
+         .vmpless_bytes = "0F B6 80 C2 01 00 00 85 C0 0F 84 ? ? ? ? 48 8B 84 24 A0 01 00 00 0F B6 80 C1 01 00 00 85 C0 0F 85 ? ? ? ?",
+         .vmpless_offset = 32},
         {.name  = "CLOTH_STEP",
          .field = &Addresses::cloth_step,
          .bytes =
@@ -141,17 +165,22 @@ namespace game {
         {.name  = "LOCOMOTION_UPDATE",
          .field = &Addresses::locomotion_update,
          .bytes =
-             "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC D8 00 00 00 0F 29 70 A8 0F 29 78 98 44 0F 29 40 88 F3 44 0F 10 05 ? ? ? ? 45 33 FF 48 8B F9"},
+             "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC D8 00 00 00 0F 29 70 A8 0F 29 78 98 44 0F 29 40 88 F3 44 0F 10 05 ? ? ? ? 45 33 FF 48 8B F9",
+         .vmpless_bytes = "F3 0F 11 4C 24 10 48 89 4C 24 08 48 81 EC 68 0C 00 00 F3 0F 10 84 24 78 0C 00 00"},
         // mov rbx,[rdi+1F8h] (mover) ... test rbx,rbx; jz; at movss xmm1,[...] before the *0.5.
         {.name   = "SPRINT_SIDE_OFFSET",
          .field  = &Addresses::sprint_side_offset,
          .offset = 0x3F,
          .bytes =
-             "48 8B 9F F8 01 00 00 F3 44 0F 10 25 ? ? ? ? F3 44 0F 59 F0 F3 0F 10 45 ? F3 41 0F 59 FE F3 45 0F 59 CE F3 41 0F 59 F6 F3 0F 59 F8 F3 44 0F 59 C8 F3 0F 59 F0 48 85 DB 0F 84 ? ? ? ? F3 0F 10 0D"},
+             "48 8B 9F F8 01 00 00 F3 44 0F 10 25 ? ? ? ? F3 44 0F 59 F0 F3 0F 10 45 ? F3 41 0F 59 FE F3 45 0F 59 CE F3 41 0F 59 F6 F3 0F 59 F8 F3 44 0F 59 C8 F3 0F 59 F0 48 85 DB 0F 84 ? ? ? ? F3 0F 10 0D",
+         .vmpless_bytes = "F3 0F 10 0D ? ? ? ? 48 8D 8C 24 28 01 00 00 E8 ? ? ? ? 48 8D 84 24 C4 02 00 00",
+         .vmpless_offset = 16},
         {.name  = "GAMEPLAY_UPDATE",
          .field = &Addresses::gameplay_update,
          .bytes =
-             "40 55 48 83 EC 40 48 8B 05 ? ? ? ? 33 ED 0F 29 74 24 20 48 89 5C 24 60 48 8B D9 40 38 68 68"},
+             "40 55 48 83 EC 40 48 8B 05 ? ? ? ? 33 ED 0F 29 74 24 20 48 89 5C 24 60 48 8B D9 40 38 68 68",
+         .asia_bytes = "40 56 48 83 EC 30 48 8B 05 ? ? ? ? 33 F6 0F 29 74 24 20 48 89 5C 24 50 48 8B D9 40 38 70 68",
+         .vmpless_bytes = "48 89 4C 24 08 48 81 EC 98 01 00 00 48 8B 05 ? ? ? ? 48 89 44 24 58 48 8B 44 24 58"},
         {.name   = "UDP_RECEIVE_COMPLETE",
          .field  = &Addresses::udp_receive_complete,
          .offset = 7,
@@ -164,40 +193,55 @@ namespace game {
         {.name  = "ADD_ACCESS_ID",
          .field = &Addresses::add_access_id,
          .bytes =
-             "40 53 48 83 EC 20 48 89 6C 24 30 48 89 7C 24 40 48 8B EA E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 7B"},
+             "40 53 48 83 EC 20 48 89 6C 24 30 48 89 7C 24 40 48 8B EA E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 7B",
+         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC A8 00 00 00 48 8B 8C 24 B0 00 00 00 E8 ? ? ? ? 48 89 44 24 48 48 8B 44 24 48 48 89 44 24 20 48 8B 44 24 20 48 89 44 24 40 48 8B 44 24 40 8B 40 18 FF C0 48 8B 4C 24 40 89 41 18 48 8B 44 24 20 48 89 44 24 50 48 8B 44 24 50 48 8B 40 08 48 89 44 24 58 48 83 7C 24 58 00 74 0D C7 84 24 98 00 00 00 01 00 00 00 EB 0B C7 84 24 98 00 00 00 00 00 00 00 0F B6 84 24 98 00 00 00 85 C0 74 6E"},
         {.name  = "HAS_ACCESS_ID",
          .field = &Addresses::has_access_id,
          .bytes =
-             "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00"},
+             "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00",
+         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC C8 00 00 00 48 8B 8C 24 D0 00 00 00 E8 ? ? ? ? 48 89 44 24 50"},
         // CDriverJoinOrCreateSessionSetupOperation: mode service + native
         // IsInMultiplayer (includes invasions while the base mode is SP).
         {.name  = "REWARD_SESSION_STATE",
          .field = &Addresses::reward_session_state,
-         .bytes = "48 8B 0D ? ? ? ? E8 ? ? ? ? 0F B6 E8 E8 ? ? ? ? 48 39 3D"},
+         .bytes = "48 8B 0D ? ? ? ? E8 ? ? ? ? 0F B6 E8 E8 ? ? ? ? 48 39 3D",
+         .vmpless_bytes = "48 8B 05 ? ? ? ? 48 89 84 24 E0 08 00 00 48 8B 8C 24 E0 08 00 00 E8 ? ? ? ?"},
         {.name  = "REWARD_IS_MULTIPLAYER",
          .field = &Addresses::reward_is_multiplayer,
          .bytes = "48 83 EC 28 8B 41 2C 83 F8 02 74 ? 83 F8 03 74 ? 83 F8 04"},
         {.name  = "REWARD_PLAYER_PROGRESSION",
          .field = &Addresses::reward_player_progression,
-         .bytes = "48 8B 3D ? ? ? ? 41 0F B6 F0 E8 ? ? ? ? 48 8B D8 8B 50 08 48 8B 48 10"},
+         .bytes = "48 8B 3D ? ? ? ? 41 0F B6 F0 E8 ? ? ? ? 48 8B D8 8B 50 08 48 8B 48 10",
+         .vmpless_bytes = "48 8B 05 ? ? ? ? 48 89 44 24 28 48 8B 4C 24 28 E8 ? ? ? ? 48 8B 8C 24 D0 00 00 00"},
         {.name  = "NOTORIETY_PERKS_REFRESH",
          .field = &Addresses::notoriety_perks_refresh,
-         .bytes = "48 8B C4 44 88 40 18 88 50 10 55 53 57 41 56 48 8D 68 A1 48 81 EC 98 00 00 00"},
+         .bytes = "48 8B C4 44 88 40 18 88 50 10 55 53 57 41 56 48 8D 68 A1 48 81 EC 98 00 00 00",
+         .vmpless_bytes = "44 88 44 24 18 88 54 24 10 48 89 4C 24 08 48 81 EC D8 00 00 00 48 8B 8C 24 E0 00 00 00"},
         // After CMP, before JB: do not overwrite the real score in R13D.
         {.name   = "NOTORIETY_PERK_ELIGIBILITY",
          .field  = &Addresses::notoriety_perk_eligibility,
          .offset = 4,
-         .bytes  = "44 3B 6B 08 0F 82 ? ? ? ? 8B 53 0C 3B 15 ? ? ? ? 74 ? 48 8B 0D"},
+         .bytes  = "44 3B 6B 08 0F 82 ? ? ? ? 8B 53 0C 3B 15 ? ? ? ? 74 ? 48 8B 0D",
+         .vmpless_bytes = "48 8B 44 24 30 8B 40 08 89 44 24 40 8B 44 24 40 39 84 24 58 01 00 00 72 1C 48 8B 4C 24 30",
+         .vmpless_offset = 23},
         {.name  = "EXECUTE_REWARD_LIST",
          .field = &Addresses::execute_reward_list,
-         .bytes = "48 89 4C 24 08 53 48 83 EC 30 48 8B CA E8 ? ? ? ? 48 8B D8 48 85 C0 74 58"},
+         .bytes = "48 89 4C 24 08 53 48 83 EC 30 48 8B CA E8 ? ? ? ? 48 8B D8 48 85 C0 74 58",
+         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC 88 00 00 00 48 8B 8C 24 98 00 00 00 E8 ? ? ? ? 48 89 44 24 48"},
         {.name  = "PLAYER_AWARDS_SERVICE",
          .field = &Addresses::player_awards_service,
-         .bytes = "48 8B 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? 48 83 C4 20 5B F3 C3"},
+         .offset = 4,
+         .bytes = "84 C0 74 0F 48 8B 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? 48 83 C4 20 5B F3 C3",
+         .vmpless_bytes = "0F B6 C0 85 C0 74 11 48 8B 54 24 30 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 83 C4 28",
+         .vmpless_offset = 12},
+        // Follow the native awards loop's call; the callee has no common prologue on Asia.
         {.name  = "AWARD_ACHIEVEMENT",
          .field = &Addresses::award_achievement,
-         .bytes =
-             "48 89 5C 24 10 48 89 7C 24 18 55 48 8D 6C 24 A9 48 81 EC C0 00 00 00 48 8B F9 48 8D 4A 28"},
+         .offset = 14,
+         .bytes = "48 8B 55 10 48 8B CD 41 B6 01 4A 8B 14 22 E8 ? ? ? ? 41 FF C5 49 83 C4 08",
+         .vmpless_bytes = "C6 44 24 20 01 8B 44 24 24 48 8B 4C 24 40 48 8B 49 10 48 8B 14 C1 48 8B 4C 24 40 E8 ? ? ? ?",
+         .vmpless_offset = 27,
+         .follow_call = true},
         {.name  = "TRACKING_STAT",
          .field = &Addresses::tracking_stat,
          .bytes =
@@ -205,17 +249,25 @@ namespace game {
         // UI-only state calculation, node teardown and notoriety presentation.
         {.name  = "REWARD_NODE_STATE",
          .field = &Addresses::reward_node_state,
-         .bytes = "48 8B 06 8B D7 48 8B CE 48 8B 74 24 38 48 83 C4 20 5F 48 FF A0 C0 00 00 00"},
+         .bytes = "48 8B 06 8B D7 48 8B CE 48 8B 74 24 38 48 83 C4 20 5F 48 FF A0 C0 00 00 00",
+         .vmpless_bytes = "48 8B 84 24 90 00 00 00 48 8B 00 8B 54 24 20 48 8B 8C 24 90 00 00 00 FF 90 C0 00 00 00",
+         .vmpless_offset = 23},
         {.name  = "PROGRESSION_TREE_CLEAR",
          .field = &Addresses::progression_tree_clear,
          .bytes =
-             "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 54 48 83 EC 50 33 ED 48 8B D9"},
+             "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 54 48 83 EC 50 33 ED 48 8B D9",
+         .vmpless_bytes = "48 89 4C 24 08 48 81 EC F8 00 00 00 C7 44 24 20 00 00 00 00 EB 0A 8B 44 24 20 FF C0 89 44 24 20 48 8B 84 24 00 01 00 00"},
         {.name  = "NOTORIETY_UI_BAR",
          .field = &Addresses::notoriety_ui_bar,
-         .bytes = "E8 ? ? ? ? 45 33 ED 33 C0 41 8B CD"},
+         .bytes = "E8 ? ? ? ? 45 33 ED 33 C0 41 8B CD",
+         .asia_bytes = "E8 ? ? ? ? 45 33 E4 48 8D 54 24 20 48 8B CD C7 86 98 04 00 00 FF FF FF FF",
+         .vmpless_bytes = "48 8B 8C 24 D0 00 00 00 48 81 C1 A0 01 00 00 8B D0 E8 ? ? ? ? 48 8B 84 24 D0 00 00 00",
+         .vmpless_offset = 17},
         {.name  = "NOTORIETY_UI_DETAIL",
          .field = &Addresses::notoriety_ui_detail,
-         .bytes = "2B D8 85 DB 7F ? 48 8D 15 ? ? ? ? 48 8D 4D"},
+         .bytes = "2B D8 85 DB 7F ? 48 8D 15 ? ? ? ? 48 8D 4D",
+         .vmpless_bytes = "8B 44 24 68 8B 4C 24 50 2B C8 8B C1 89 44 24 54 83 7C 24 54 00 7F 16 48 8D 15 ? ? ? ?",
+         .vmpless_offset = 8},
         {.name  = "ENTITY_REFERENCE",
          .field = &Addresses::entity_reference,
          .bytes =
@@ -223,71 +275,97 @@ namespace game {
         {.name  = "INVENTORY_ITEM_COUNT",
          .field = &Addresses::inventory_item_count,
          .bytes =
-             "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B CA E8 ? ? ? ? 48 8B F0 48 85 C0 0F 84 ? ? ? ? 48 8B 4C 24 30 E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 ? 48 83 3D ? ? ? ? 00 75 ? 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 48 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 56 08 48 8B C8 E8 ? ? ? ? FF 4B 18 8B F8"},
+             "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B CA E8 ? ? ? ? 48 8B F0 48 85 C0 0F 84 ? ? ? ? 48 8B 4C 24 30 E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 ? 48 83 3D ? ? ? ? 00 75 ? 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 48 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 56 08 48 8B C8 E8 ? ? ? ? FF 4B 18 8B F8",
+         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC A8 00 00 00 48 8B 8C 24 B8 00 00 00 E8 ? ? ? ? 48 89 44 24 20 48 83 7C 24 20 00 0F 84 ? ? ? ? 48 8B 8C 24 B0 00 00 00 E8 ? ? ? ? 48 89 44 24 48 48 8B 44 24 48 48 89 44 24 28 48 8B 44 24 28 48 89 44 24 40 48 8B 44 24 40 8B 40 18 FF C0 48 8B 4C 24 40 89 41 18 48 8B 44 24 28 48 89 44 24 50 48 8B 44 24 50 48 8B 40 08 48 89 44 24 58 48 83 7C 24 58 00 74 0D C7 84 24 98 00 00 00 01 00 00 00 EB 0B C7 84 24 98 00 00 00 00 00 00 00 0F B6 84 24 98 00 00 00 85 C0 74 5D"},
         {.name  = "MAP_POINT_EVENT",
          .field = &Addresses::map_point_event,
          .bytes =
-             "48 89 4C 24 08 55 53 56 57 48 8D 6C 24 ? 48 81 EC A8 00 00 00 84 D2 0F 84 ? ? ? ? 48 8D 15"},
+             "48 89 4C 24 08 55 53 56 57 48 8D 6C 24 ? 48 81 EC A8 00 00 00 84 D2 0F 84 ? ? ? ? 48 8D 15",
+         .vmpless_bytes = "88 54 24 10 48 89 4C 24 08 48 81 EC 18 01 00 00 0F B6 84 24 28 01 00 00 85 C0 0F 84 ? ? ? ? 48 8D 15 ? ? ? ?"},
         {.name  = "MAP_MARKER_POPUP",
          .field = &Addresses::map_marker_popup,
          .bytes =
-             "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 57 48 8B EC 48 81 EC 80 00 00 00 48 8D 15"},
+             "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 57 48 8B EC 48 81 EC 80 00 00 00 48 8D 15",
+         .vmpless_bytes = "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 48 81 EC D8 00 00 00 48 8D 15 ? ? ? ? 48 8D 4C 24 70 E8 ? ? ? ? 48 8D 54 24 70 48 8D 4C 24 20 E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 89 44 24 20 48 8B 84 24 E8 00 00 00 48 89 44 24 58 48 8B 84 24 F0 00 00 00 48 89 44 24 60 48 83 7C 24 70 00"},
         {.name   = "REPUTATION_INCIDENT_DELTA",
          .field  = &Addresses::reputation_incident_delta,
          .offset = 5,
          .bytes =
-             "41 8B 74 24 28 41 8B 1E 41 83 CD FF 48 85 C9 74 ? E8 ? ? ? ? 84 C0 74 ? 85 F6 79"},
+             "41 8B 74 24 28 41 8B 1E 41 83 CD FF 48 85 C9 74 ? E8 ? ? ? ? 84 C0 74 ? 85 F6 79",
+         .vmpless_bytes = "48 8B 84 24 70 03 00 00 8B 40 28 89 44 24 30 48 8B 44 24 28 8B 00 89 44 24 50",
+         .vmpless_offset = 11},
         {.name   = "PROFILER_SETTINGS_LOADED",
          .field  = &Addresses::profiler_settings_loaded,
          .offset = 7,
-         .bytes  = "48 89 9E D8 00 00 00 48 8B 0D ? ? ? ? 48 89 55 07 89 7D EF 48 8B 45 EF"},
+         .bytes  = "48 89 9E D8 00 00 00 48 8B 0D ? ? ? ? 48 89 55 07 89 7D EF 48 8B 45 EF",
+         .vmpless_bytes = "48 8B 8C 24 F0 01 00 00 48 89 81 D8 00 00 00 48 8D 05 ? ? ? ? 48 89 44 24 58",
+         .vmpless_offset = 15},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =
-             "44 89 7B 24 44 89 73 28 E8 ? ? ? ? 48 8B 8B ? ? ? ? E8 ? ? ? ? 41 BC 02 00 00 00"},
+             "44 89 7B 24 44 89 73 28 E8 ? ? ? ? 48 8B 8B"},
         {.name  = "CAMERA_FOV",
          .field = &Addresses::camera_fov,
          .bytes =
-             "F3 0F 11 44 24 20 F3 0F 11 4C 24 24 48 8B CB F3 0F 59 35 ? ? ? ? F3 0F 11 54 24 28 E8"},
+             "F3 0F 11 44 24 20 F3 0F 11 4C 24 24 48 8B CB F3 0F 59 35 ? ? ? ? F3 0F 11 54 24 28 E8",
+         .vmpless_bytes = "48 8B 84 24 B0 00 00 00 F3 0F 10 80 40 01 00 00 F3 0F 59 05 ? ? ? ? F3 0F 11 44 24 30",
+         .vmpless_offset = 16},
         {.name  = "PHONE_FOV",
          .field = &Addresses::phone_fov,
          .bytes =
              "0F 29 3B 44 0F 29 43 10 44 0F 29 4B 20 44 0F 29 53 30 F3 0F 51 C2 F3 0F 10 50 78"},
         {.name  = "INTERACTION_FOV",
          .field = &Addresses::interaction_fov,
-         .bytes = "F3 0F 59 CE 0F 28 74 24 40 F3 0F 11 4B 14 0F 54 1D ? ? ? ? 0F 2F 1D ? ? ? ? 76"},
+         .bytes = "F3 0F 59 CE 0F 28 74 24 40 F3 0F 11 4B 14 0F 54 1D ? ? ? ? 0F 2F 1D ? ? ? ? 76",
+         .vmpless_bytes = "F3 0F 10 44 84 48 F3 0F 59 84 24 60 01 00 00 48 8B 84 24 90 01 00 00 F3 0F 11 40 14",
+         .vmpless_offset = 6},
         {.name  = "WEAPON_WHEEL_POSITION",
          .field = &Addresses::weapon_wheel_position,
          .bytes =
-             "F3 44 0F 11 5C 24 28 48 8D 8D 20 01 00 00 F3 0F 11 44 24 20 F3 0F 11 6C 24 24 E8"},
+             "F3 44 0F 11 5C 24 28 48 8D 8D 20 01 00 00 F3 0F 11 44 24 20 F3 0F 11 6C 24 24 E8",
+         .vmpless_bytes = "48 8B 84 24 E0 08 00 00 F3 0F 10 00 F3 0F 11 84 24 F0 08 00 00 33 C0 F3 0F 10 84 24 F0 08 00 00",
+         .vmpless_offset = 12},
         {.name  = "WEAPON_WHEEL_FOV",
          .field = &Addresses::weapon_wheel_fov,
-         .bytes = "44 0F 29 44 24 20 F3 0F 59 05 ? ? ? ? E8 ? ? ? ? 44 0F 28 C0 F3 0F 10 43 34"},
+         .bytes = "44 0F 29 44 24 20 F3 0F 59 05 ? ? ? ? E8 ? ? ? ? 44 0F 28 C0 F3 0F 10 43 34",
+         .vmpless_bytes = "33 C0 48 8B 4C 24 58 F3 0F 10 44 81 2C F3 0F 11 44 24 28 33 C0 48 8B 4C 24 58",
+         .vmpless_offset = 13},
         // After the second 1/900 multiply: X scale in xmm9, Y factor in xmm0.
         {.name   = "MINIMAP_ICON_SCALE",
          .field  = &Addresses::minimap_icon_scale,
          .offset = 8,
-         .bytes  = "F3 0F 59 05 ? ? ? ? F3 44 0F 59 E0 F3 45 0F 59 F1 F3 45 0F 59 D9"},
+         .bytes  = "F3 0F 59 05 ? ? ? ? F3 44 0F 59 E0 F3 45 0F 59 F1 F3 45 0F 59 D9",
+         .vmpless_bytes = "F3 0F 10 05 ? ? ? ? F3 0F 11 84 84 88 00 00 00 F3 0F 10 05 ? ? ? ? F3 0F 11 44 24 40",
+         .vmpless_offset = 25},
         {.name  = "MINIMAP_POSITION",
          .field = &Addresses::minimap_position,
-         .bytes = "75 ? 8B 83 A4 08 00 00 39 84 24 80 00 00 00 74 ? 48 8B CB E8"},
+         .bytes = "75 ? 8B 83 A4 08 00 00 39 84 24 80 00 00 00 74 ? 48 8B CB E8",
+         .vmpless_bytes = "48 8B 84 24 10 01 00 00 8B 80 A0 08 00 00 39 44 24 20 75 14 48 8B 84 24 10 01 00 00",
+         .vmpless_offset = 18},
         {.name  = "MOUSE_ACCELERATION_CALL",
          .field = &Addresses::mouse_acceleration_call,
-         .bytes = "E8 ? ? ? ? 48 8B 5F ? 48 8B 5B ? FF 43"},
+         .bytes = "E8 ? ? ? ? 48 8B 5F ? 48 8B 5B ? FF 43",
+         .vmpless_bytes = "E8 ? ? ? ? 48 8B 84 24 90 01 00 00 48 8B 40 50 48 83 C0 58 48 89 84 24 B8 00 00 00"},
         {.name  = "CAMERA_INPUT_CLAMP",
          .field = &Addresses::camera_input_clamp,
-         .bytes = "0F 86 ? ? ? ? F3 0F 10 83 ? ? ? ? 48 8B 43"},
+         .bytes = "0F 86 ? ? ? ? F3 0F 10 83 ? ? ? ? 48 8B 43",
+         .vmpless_bytes = "0F 2F 05 ? ? ? ? 0F 86 ? ? ? ? 48 8B 84 24 70 1F 00 00 48 8B 8C 24 70 1F 00 00",
+         .vmpless_offset = 7},
         {.name  = "DRIVING_MOUSE_DEADZONE",
          .field = &Addresses::driving_mouse_deadzone,
-         .bytes = "74 ? 44 0F 2F 0D ? ? ? ? 0F 28 D6"},
+         .bytes = "74 ? 44 0F 2F 0D ? ? ? ? 0F 28 D6",
+         .vmpless_bytes = "0F B6 44 24 69 85 C0 0F 84 ? ? ? ? 0F 57 C0 F3 0F 11 84 24 88 00 00 00",
+         .vmpless_offset = 7},
         {.name  = "PREPARE_AIM_ASSIST_TARGETS",
          .field = &Addresses::prepare_aim_assist_targets,
-         .bytes = "40 55 53 56 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B F1 48 8B 0D"},
+         .bytes = "40 55 53 56 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B F1 48 8B 0D",
+         .vmpless_bytes = "F3 0F 11 54 24 18 F3 0F 11 4C 24 10 48 89 4C 24 08 48 81 EC 68 07 00 00 C7 84 24 38 03 00 00 8F 83 B4 E5"},
         // sub rsp, 0C08h (2688-byte texture header on the stack)
         {.name  = "TEXTURE_MIP_UPLOAD",
          .field = &Addresses::texture_mip_upload,
          .bytes =
-             "48 89 4C 24 08 55 53 57 41 54 48 8D AC 24 F8 F4 FF FF 48 81 EC 08 0C 00 00 4C 8B E1 48 8B 89 A0 01 00 00"},
+             "48 89 4C 24 08 55 53 57 41 54 48 8D AC 24 F8 F4 FF FF 48 81 EC 08 0C 00 00 4C 8B E1 48 8B 89 A0 01 00 00",
+         .asia_bytes = "48 89 4C 24 08 55 53 56 57 41 57 48 8D AC 24 10 F5 FF FF 48 81 EC F0 0B 00 00 48 8B F1 48 8B 89 A0 01 00 00"},
         {.name  = "STAGING_ACQUIRE",
          .field = &Addresses::staging_acquire,
          .bytes =
@@ -311,7 +389,9 @@ namespace game {
          .field  = &Addresses::frame_kick_call,
          .offset = 10,
          .bytes =
-             "C6 87 C4 01 00 00 01 48 8B CB E8 ? ? ? ? 48 8B 07 48 8B CF 66 C7 87 C3 01 00 00 00 00 FF 50 38"},
+             "C6 87 C4 01 00 00 01 48 8B CB E8 ? ? ? ? 48 8B 07 48 8B CF 66 C7 87 C3 01 00 00 00 00 FF 50 38",
+         .vmpless_bytes = "C6 80 C4 01 00 00 01 48 8B 4C 24 20 E8 ? ? ? ? 48 8B 44 24 40 C6 80 C4 01 00 00 00 48 8B 44 24 40 C6 80 C3 01 00 00 00 48 8B 44 24 40",
+         .vmpless_offset = 12},
         {.name  = "PASS_BEGIN",
          .field = &Addresses::pass_begin,
          .bytes =

@@ -41,7 +41,12 @@ namespace hooks {
             static constexpr std::string_view name = "ReveredVigilante";
 
             void operator()(mem::Registers &regs) const {
-                if (!registry().enabled<Tag>() || regs.r12 == 0) {
+                if (!registry().enabled<Tag>()) {
+                    return;
+                }
+                const auto resource = game::is_vmpless()
+                    ? *reinterpret_cast<const std::uintptr_t *>(regs.rsp + 0x370) : regs.r12;
+                if (!resource) {
                     return;
                 }
                 // The central incident handler has already checked tracking,
@@ -50,14 +55,15 @@ namespace hooks {
                 // or a broad negative-value rule: police and mission incidents stay intact.
                 std::uint32_t name_hash;
                 std::memcpy(&name_hash,
-                            reinterpret_cast<const void *>(regs.r12 + 0x14),
+                            reinterpret_cast<const void *>(resource + 0x14),
                             sizeof(name_hash));
                 for (const auto &rule : incident_rules) {
                     if (name_hash != rule.name_hash) {
                         continue;
                     }
-                    const auto original = static_cast<std::int32_t>(regs.rsi);
-                    regs.rsi            = static_cast<std::uint32_t>(rule.award);
+                    auto &delta = game::is_vmpless() ? regs.rax : regs.rsi;
+                    const auto original = static_cast<std::int32_t>(delta);
+                    delta = static_cast<std::uint32_t>(rule.award);
                     // Only the working register changes. Normal difficulty/rank
                     // scaling, HUD, clamping and progression persistence follow.
                     if (!g_reported.exchange(true, std::memory_order_relaxed)) {

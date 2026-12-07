@@ -49,6 +49,11 @@ namespace hooks {
                 }
                 // Cap the scale so a hitch never pushes more than four 30 FPS frames.
                 const float scale = std::fmin(dt * kReferenceRate, 4.0f);
+                if (game::is_vmpless()) {
+                    // This build passes the vector and its scalar to a helper.
+                    regs.xmm1.f32[0] *= scale;
+                    return;
+                }
                 regs.xmm7.f32[0] *= scale;
                 regs.xmm9.f32[0] *= scale;
                 regs.xmm6.f32[0] *= scale;

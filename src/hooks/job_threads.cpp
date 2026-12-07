@@ -11,7 +11,7 @@ namespace hooks {
         const auto &st = early::job_threads_state();
         if (!st.armed) {
             log::get()->error("JobThreads: early patch failed ({}), game default kept", st.error);
-            auto late = patterns::find_unique("JOB_WORKER_DEFAULT", early::job_worker_pattern, 0x15);
+            auto late = early::find_job_worker_default();
             if (late) {
                 log::get()->info("JobThreads: the pattern matches now at 0x{:X} (code not ready "
                                  "at plugin load)",

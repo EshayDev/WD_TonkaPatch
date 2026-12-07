@@ -1,6 +1,7 @@
 #include "init.hpp"
 
 #include <cctype>
+#include <cstring>
 
 #include <exception>
 #include <filesystem>
@@ -136,9 +137,23 @@ namespace init {
         auto scan_patterns() -> game::Addresses {
             game::Addresses addrs;
             bool            all_found = true;
+            const bool asia = game::is_asia_106329();
+            const bool vmpless = game::is_vmpless();
             for (const auto &entry : game::scan_entries) {
-                auto result = patterns::find_unique(entry.name, entry.bytes, entry.offset);
+                auto bytes = asia && !entry.asia_bytes.empty() ? entry.asia_bytes : entry.bytes;
+                auto offset = entry.offset;
+                if (vmpless && !entry.vmpless_bytes.empty()) {
+                    bytes = entry.vmpless_bytes;
+                    offset = entry.vmpless_offset;
+                }
+                auto result = patterns::find_unique(entry.name, bytes, offset);
                 if (result) {
+                    if (entry.follow_call) {
+                        std::int32_t displacement;
+                        std::memcpy(&displacement, reinterpret_cast<const void *>(*result + 1),
+                                    sizeof(displacement));
+                        *result = *result + 5 + displacement;
+                    }
                     addrs.*(entry.field) = *result;
                     log::get()->trace("Pattern {}: 0x{:X}", entry.name, *result);
                 } else {

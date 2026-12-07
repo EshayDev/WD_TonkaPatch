@@ -162,7 +162,7 @@ def signatures(path):
         name = re.search(r'=\s*"([^"]+)"', block).group(1)
         if name not in expected:
             continue
-        pattern = re.search(r'\.bytes\s*=\s*(.*)', block, re.S).group(1)
+        pattern = re.search(r'\.bytes\s*=\s*((?:"[^"]+"\s*)+)', block).group(1)
         tokens = ' '.join(re.findall(r'"([^"]+)"', pattern)).split()
         expression = b''.join(b'.' if '?' in token else re.escape(bytes([int(token, 16)]))
                               for token in tokens)
@@ -170,6 +170,9 @@ def signatures(path):
         check(len(matches) == 1, name + ': signature must match exactly once')
         offset = re.search(r'\.offset\s*=\s*(\w+)', block)
         address = matches[0] + rva + (int(offset.group(1), 0) if offset else 0)
+        if re.search(r'\.follow_call\s*=\s*true', block):
+            check(text[address - rva] == 0xe8, name + ': expected direct call')
+            address += 5 + struct.unpack_from('<i', text, address - rva + 1)[0]
         check(address == expected[name], name + ': unexpected RVA')
         report[name] = hex(address)
     check(report.keys() == expected.keys(), 'Missing production signature')

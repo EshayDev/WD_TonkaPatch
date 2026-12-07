@@ -9,6 +9,7 @@
 #include "logger.hpp"
 
 #include "early/early.hpp"
+#include "game/addresses.hpp"
 #include "mem/hook.hpp"
 #include "mem/protect.hpp"
 #include "mem/signatures.hpp"
@@ -29,7 +30,7 @@ namespace {
     constexpr std::string_view disclaimer_fade_pattern =
         "48 83 EC 28 0F 57 C9 48 8B 0D ? ? ? ? 0F 28 D9 0F 28 D1 E8 ? ? ? ? 48 8B 0D ? ? ? ? B2 01 E8 ? ? ? ? 48 8B 0D ? ? ? ? F3 0F 10 0D ? ? ? ? E8";
     constexpr std::string_view start_fade_pattern =
-        "40 53 48 83 EC 20 0F 57 C9 48 8B 05 ? ? ? ? 0F 28 D9 0F 28 D1 C7 80 D8 00 00 00 00 00 00 00 48 8B 1D ? ? ? ? 48 8B CB E8 ? ? ? ? 33 D2 48 8B CB E8 ? ? ? ? 48 8B CB F3 0F 10 0D ? ? ? ? E8";
+        "33 D2 48 8B CB E8 ? ? ? ? 48 8B CB F3 0F 10 0D ? ? ? ? E8 ? ? ? ? 48 8B CB 48 83 C4 20 5B E9";
 
     // A positive duration avoids the fade manager's division by zero.
     constexpr float   short_fade = 0.01f;
@@ -96,13 +97,22 @@ namespace early {
 
         // Scan before changing either site. No callbacks need the logger or
         // registry, which are initialized later on the worker thread.
-        const auto logo       = patterns::find_unique("INTRO_LOGO_BRANCH", logo_pattern, 0);
+        const bool vmpless = game::is_vmpless();
+        const auto logo = patterns::find_unique("INTRO_LOGO_BRANCH", vmpless ?
+            "0F B6 C0 85 C0 75 1A E8 ? ? ? ? 48 8B D0 48 8B 8C 24 90 01 00 00 E8 ? ? ? ? E9 ? ? ? ? 48 8D 05" : logo_pattern,
+            vmpless ? 3 : 0);
         const auto disclaimer = patterns::find_unique("DISCLAIMER_RESOURCE", disclaimer_pattern, 4);
-        const auto wait = patterns::find_unique("DISCLAIMER_WAIT", disclaimer_wait_pattern, 0x12);
+        const auto wait = patterns::find_unique("DISCLAIMER_WAIT", vmpless ?
+            "FF 50 40 0F B6 C0 85 C0 0F 84 ? ? ? ? 48 8B 44 24 70 0F 57 C0 0F 2F 40 68" : disclaimer_wait_pattern,
+            vmpless ? 14 : 0x12);
         const auto disclaimer_fade =
-            patterns::find_unique("DISCLAIMER_FADE", disclaimer_fade_pattern, 0x36);
+            patterns::find_unique("DISCLAIMER_FADE", vmpless ?
+                "B2 01 48 8B 0D ? ? ? ? E8 ? ? ? ? F3 0F 10 0D ? ? ? ? 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 8B 05" : disclaimer_fade_pattern,
+                vmpless ? 29 : 0x36);
         const auto start_fade =
-            patterns::find_unique("START_SCREEN_FADE", start_fade_pattern, 0x44);
+            patterns::find_unique("START_SCREEN_FADE", vmpless ?
+                "33 D2 48 8B 4C 24 20 E8 ? ? ? ? F3 0F 10 0D ? ? ? ? 48 8B 4C 24 20 E8 ? ? ? ? 48 8B 4C 24 20 E8" : start_fade_pattern,
+                vmpless ? 25 : 0x15);
         const auto previous_name = diagnostics::current_hook_name();
         diagnostics::set_current_hook_name("IntroSkip");
         if (logo) {
@@ -134,11 +144,14 @@ namespace early {
             // still displays the generic loading screen and waits three seconds.
             // Keep the original readiness check, then use its success path.
             // Do not change any loading-screen manager or fade durations.
-            const auto            *complete = reinterpret_cast<const std::uint8_t *>(*wait + 0x76);
-            constexpr std::uint8_t arguments[] {0x48, 0x8B, 0xCB, 0x48, 0x8B, 0xD0, 0xE8};
+            const auto distance = vmpless ? 0xB7 : 0x76;
+            const auto *complete = reinterpret_cast<const std::uint8_t *>(*wait + distance);
+            constexpr std::uint8_t retail_args[] {0x48, 0x8B, 0xCB, 0x48, 0x8B, 0xD0, 0xE8};
+            constexpr std::uint8_t vmpless_args[] {0x48, 0x8B, 0xD0, 0x48, 0x8B, 0x4C, 0x24, 0x70, 0xE8};
             if (complete[0] == 0xE8 &&
-                std::memcmp(complete + 5, arguments, sizeof(arguments)) == 0) {
-                constexpr std::uint8_t jump[] {0xE9, 0x71, 0x00, 0x00, 0x00};
+                std::memcmp(complete + 5, vmpless ? vmpless_args : retail_args,
+                            vmpless ? sizeof(vmpless_args) : sizeof(retail_args)) == 0) {
+                const std::uint8_t jump[] {0xE9, static_cast<std::uint8_t>(distance - 5), 0, 0, 0};
                 const auto             method = mem::protect_method();
                 mem::set_protect_method(mem::ProtectMethod::nt_protect);
                 g_wait_patched = mem::write(*wait, jump, sizeof(jump));

@@ -7,6 +7,7 @@
 #include <Windows.h>
 
 #include "gamedata/edits.hpp"
+#include "mem/signatures.hpp"
 
 // Hooks armed from DllMain, before the game's own code runs. The logger does
 // not exist yet at that point, so each keeps its state here and a registry
@@ -50,6 +51,7 @@ namespace early {
 
     inline constexpr const char *job_worker_pattern =
         "C6 80 9C 00 00 00 01 48 8B 84 24 B0 01 00 00 C7 80 A0 00 00 00 04 00 00 00";
+    auto find_job_worker_default() -> std::expected<std::uintptr_t, std::string>;
 
     auto job_threads_state() -> JobThreadsState &;
     // Raises the engine's CJobScheduler2 worker request (game: 4).

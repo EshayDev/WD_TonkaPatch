@@ -60,7 +60,8 @@ namespace hooks {
             void operator()(mem::Registers &regs) const {
                 // Gameplay camera FOV in degrees, before conversion to radians.
                 // DLAA adds jitter later, after the scene projection is built.
-                regs.xmm6.f32[0] = ultrawide::widen_degrees(regs.xmm6.f32[0], multiplier());
+                auto &degrees = game::is_vmpless() ? regs.xmm0.f32[0] : regs.xmm6.f32[0];
+                degrees = ultrawide::widen_degrees(degrees, multiplier());
             }
         };
 
@@ -82,7 +83,8 @@ namespace hooks {
             static constexpr std::string_view name = "UltrawideInteraction";
 
             void operator()(mem::Registers &regs) const {
-                regs.xmm6.f32[0] = ultrawide::restore_radians(regs.xmm6.f32[0], multiplier());
+                auto &radians = game::is_vmpless() ? regs.xmm0.f32[0] : regs.xmm6.f32[0];
+                radians = ultrawide::restore_radians(radians, multiplier());
             }
         };
 
@@ -114,8 +116,13 @@ namespace hooks {
                 // Lyall's correction on both axes without editing the constant.
                 const float scale = multiplier();
                 if (scale > 1.0f) {
-                    regs.xmm9.f32[0] /= scale;
-                    regs.xmm0.f32[0] /= scale;
+                    if (game::is_vmpless()) {
+                        // Both axes divide by the local copy of 900 in this build.
+                        regs.xmm0.f32[0] *= scale;
+                    } else {
+                        regs.xmm9.f32[0] /= scale;
+                        regs.xmm0.f32[0] /= scale;
+                    }
                 }
             }
         };
@@ -124,24 +131,26 @@ namespace hooks {
             static constexpr std::string_view name = "UltrawideMinimapPosition";
 
             void operator()(mem::Registers &regs) const {
-                if (regs.rbx == 0 || !g_ready.load(std::memory_order_acquire)) {
+                const auto ui = game::is_vmpless()
+                    ? *reinterpret_cast<const std::uintptr_t *>(regs.rsp + 0x110) : regs.rbx;
+                if (ui == 0 || !g_ready.load(std::memory_order_acquire)) {
                     return;
                 }
                 // The HUD updates on its UI thread. Remember an adjusted
                 // instance so returning to 16:9 (or disabling) restores it.
                 static thread_local std::uintptr_t adjusted = 0;
                 const float                        scale    = multiplier();
-                if (scale <= 1.0f && adjusted != regs.rbx) {
+                if (scale <= 1.0f && adjusted != ui) {
                     return;
                 }
-                auto       *position = reinterpret_cast<float *>(regs.rbx + 0xAC);
+                auto       *position = reinterpret_cast<float *>(ui + 0xAC);
                 const float desired  = 0.5f + (0.84f - 0.5f) / scale;
                 if (*position != desired) {
                     *position = desired;
                     // Take JNZ into the minimap refresh even if size is unchanged.
                     regs.rflags &= ~(std::uintptr_t {1} << 6);
                 }
-                adjusted = scale > 1.0f ? regs.rbx : 0;
+                adjusted = scale > 1.0f ? ui : 0;
             }
         };
 
