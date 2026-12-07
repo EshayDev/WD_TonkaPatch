@@ -7,6 +7,7 @@
 - Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
 - Replace TXAA with NVIDIA DLAA.
+- Enable NVIDIA DLSS Frame Generation on supported RTX GPUs.
 - Adjust HBAO+ intensity.
 - Correct ultrawide FOV and related HUD positioning.
 - Apply 16x anisotropic filtering to material textures at every texture quality setting.
@@ -69,7 +70,7 @@ cmake --build --preset windows-x64-release
 - [Blasman](https://github.com/Blasman) for [Disconnect from Online Session](https://www.nexusmods.com/watchdogs/mods/319) and [Revered Vigilante](https://www.nexusmods.com/watchdogs/mods/406).
 - [rse4](https://www.nexusmods.com/profile/rse4) for [systemdetection64 PATCHED](https://www.nexusmods.com/watchdogs/mods/476).
 - [amamayala](https://www.nexusmods.com/profile/amamayala) for [HBAO Plus Intensity Adjustment](https://www.nexusmods.com/watchdogs/mods/515).
-- [NVIDIA](https://github.com/NVIDIA) for [DLSS SDK](https://github.com/NVIDIA/DLSS).
+- [NVIDIA](https://github.com/NVIDIA) for the [DLSS SDK](https://github.com/NVIDIA/DLSS) and [Streamline](https://github.com/NVIDIA-RTX/Streamline).
 - [ThirteenAG](https://github.com/ThirteenAG) for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and [Hooking.Patterns](https://github.com/ThirteenAG/Hooking.Patterns).
 - [cursey](https://github.com/cursey) for [safetyhook](https://github.com/cursey/safetyhook).
 - [metayeti](https://github.com/metayeti) for [mINI](https://github.com/metayeti/mINI).
