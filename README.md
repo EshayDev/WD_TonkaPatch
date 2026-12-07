@@ -57,6 +57,7 @@ cmake --build --preset windows-x64-release
 - [lnx00](https://github.com/lnx00) for [game-patches](https://github.com/lnx00/game-patches).
 - [HRVAT007](https://github.com/HRVAT007) for [wd-rawinput](https://github.com/HRVAT007/wd-rawinput).
 - [Gibbed](https://github.com/gibbed) for [Disrupt Tools](https://github.com/gibbed/Gibbed.Disrupt).
+- [Troplo](https://github.com/Troplo) for [NexusTools](https://wd.troplo.com/).
 - [The Silver](https://www.nexusmods.com/profile/TheSilverOne) for [Living_City](https://www.nexusmods.com/watchdogs/mods/81).
 - [TXGT](https://www.nexusmods.com/profile/txgt) for [Variety Pack](https://www.nexusmods.com/watchdogs/mods/30).
 - [Deebz__](https://www.youtube.com/@dummiesboy) for [Ragdoll FPS Damage Fix](https://www.youtube.com/watch?v=UMuu-2GW1tE) and [Phone Zoom Animation Fix](https://discord.com/channels/345656208411328514/345749110357229580/368182790707085332).
