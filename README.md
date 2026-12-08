@@ -14,6 +14,7 @@
 - Skip the Ubisoft logo and savegame disclaimer.
 - Keep the game running when it loses focus.
 - Fix coat physics at high framerates.
+- Restore the 30 FPS appearance of rain at high framerates.
 - Fix exaggerated sideways movement when sprinting at high framerates.
 - Restore the 30 FPS firing rate for sustained automatic fire at high framerates.
 - Leave stuck online sessions with a configurable hotkey.

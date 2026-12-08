@@ -56,6 +56,17 @@ namespace game {
         // Locomotion update (sub_7FFBFEF099C0(this, dt)) entry, and its sprint
         // side push just before it is added to the mover's extra displacement.
         std::optional<std::uintptr_t> locomotion_update, sprint_side_offset;
+        // GPU rain frame time (sub_7FFBFDE46420(rain, time scale power, drawing)).
+        // GPU rain draw (sub_7FFBFDE69AA0), after it adds its constants to the draw item:
+        // rax = item, rdi = rain, r12 = render context, [rbp+A8h] = draw job.
+        std::optional<std::uintptr_t> rain_draw_constants;
+        // Rain splash draw (sub_7FFBFDD2A700), after it advances: rdi = splashes.
+        std::optional<std::uintptr_t> rain_frame_time, rain_splashes_advanced;
+        // Its caller's COMISS of the scaled frame time (xmm0) with 10 ms.
+        std::optional<std::uintptr_t> rain_splash_gate;
+        // Wet surface ripple update (sub_7FFBFDE05440), after it reads the frame time:
+        // rbx = ripples, xmm0 = frame time, dil (r13b on Asia) = animated ripples enabled.
+        std::optional<std::uintptr_t> rain_ripple_time;
         std::optional<std::uintptr_t> fire_interval_gate, shot_completed, held_fire_call;
         // CDriverGame update entry; game-thread hotkey and progression work.
         std::optional<std::uintptr_t> gameplay_update;
@@ -163,6 +174,32 @@ namespace game {
          .offset = 0x1A,
          .bytes =
              "48 8B 05 ? ? ? ? F2 0F 5A 40 70 0F 28 C8 F3 0F 58 05 ? ? ? ? 0F 2F C6 F3 0F 59 0D ? ? ? ?"},
+        {.name  = "RAIN_FRAME_TIME",
+         .field = &Addresses::rain_frame_time,
+         .bytes =
+             "48 83 EC 38 48 8B 41 10 0F 29 74 24 20 0F 28 C1 F3 0F 10 B0 80 06 00 00 F3 0F 10 90 88 06 00 00 F3 0F 5C B0 84 06 00 00"},
+        {.name   = "RAIN_DRAW_CONSTANTS",
+         .field  = &Addresses::rain_draw_constants,
+         .offset = 0x23,
+         .bytes =
+             "4C 89 74 C8 28 FF 80 C8 00 00 00 8B 90 C8 00 00 00 48 8B 8D B8 00 00 00 48 89 4C D0 28 FF 80 C8 00 00 00 48 8B 8F 08 01 00 00 48 0B 8F F8 00 00 00"},
+        {.name   = "RAIN_SPLASHES_ADVANCED",
+         .field  = &Addresses::rain_splashes_advanced,
+         .offset = 0x1B,
+         .bytes =
+             "39 77 20 76 16 48 8B CE 48 8B 47 18 FF C6 48 83 C1 20 FF 44 01 E0 3B 77 20 72 ED F3 0F 10 05"},
+        {.name   = "RAIN_SPLASH_GATE",
+         .field  = &Addresses::rain_splash_gate,
+         .offset = 0x18,
+         .bytes =
+             "F3 0F 10 81 80 06 00 00 F3 0F 5C 81 84 06 00 00 F3 0F 59 81 88 06 00 00 0F 2F 05 ? ? ? ? 76 27"},
+        {.name   = "RAIN_RIPPLE_TIME",
+         .field  = &Addresses::rain_ripple_time,
+         .offset = 0x18,
+         .bytes =
+             "41 83 B8 40 0B 00 00 00 40 0F 95 C7 40 88 BD 00 01 00 00 E8 ? ? ? ? 33 F6 44 0F 28 C0 40 84 FF 75 29",
+         .asia_bytes =
+             "41 83 B8 40 0B 00 00 00 41 0F 95 C5 44 88 AD 80 00 00 00 E8 ? ? ? ? 33 FF 0F 28 F8 45 84 ED 75 28"},
         {.name = "FIRE_INTERVAL_GATE", .field = &Addresses::fire_interval_gate,
          .offset = 4, .bytes = "44 0F 28 D0 44 0F 2F 53 34 0F 87 ? ? ? ? 44 0F 29 8C 24 A0 01 00 00",
          .vmpless_bytes = "F3 0F 10 84 24 3C 02 00 00 0F 2F 44 24 5C 72 ? 48 8B 84 24 C0 04 00 00 0F 57 C0 0F 2F 40 38",
