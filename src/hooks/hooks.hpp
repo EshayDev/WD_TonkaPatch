@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hooks/anisotropic_filtering.hpp"
+#include "hooks/automatic_fire_rate.hpp"
 #include "hooks/background_play.hpp"
 #include "hooks/coat_physics.hpp"
 #include "hooks/dlaa.hpp"
@@ -39,6 +40,7 @@ namespace hooks {
                                game::BackgroundPlayHook,
                                game::CoatPhysicsHook,
                                game::SprintStrafeHook,
+                               game::AutomaticFireRateHook,
                                game::OnlineDisconnectHook,
                                game::NetworkAdapterHook,
                                game::UlcWeaponsHook,

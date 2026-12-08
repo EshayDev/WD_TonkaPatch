@@ -56,6 +56,7 @@ namespace game {
         // Locomotion update (sub_7FFBFEF099C0(this, dt)) entry, and its sprint
         // side push just before it is added to the mover's extra displacement.
         std::optional<std::uintptr_t> locomotion_update, sprint_side_offset;
+        std::optional<std::uintptr_t> fire_interval_gate, shot_completed, held_fire_call;
         // CDriverGame update entry; game-thread hotkey and progression work.
         std::optional<std::uintptr_t> gameplay_update;
         // UDP receive completion, before loading the completed byte count.
@@ -162,6 +163,18 @@ namespace game {
          .offset = 0x1A,
          .bytes =
              "48 8B 05 ? ? ? ? F2 0F 5A 40 70 0F 28 C8 F3 0F 58 05 ? ? ? ? 0F 2F C6 F3 0F 59 0D ? ? ? ?"},
+        {.name = "FIRE_INTERVAL_GATE", .field = &Addresses::fire_interval_gate,
+         .offset = 4, .bytes = "44 0F 28 D0 44 0F 2F 53 34 0F 87 ? ? ? ? 44 0F 29 8C 24 A0 01 00 00",
+         .vmpless_bytes = "F3 0F 10 84 24 3C 02 00 00 0F 2F 44 24 5C 72 ? 48 8B 84 24 C0 04 00 00 0F 57 C0 0F 2F 40 38",
+         .vmpless_offset = 9},
+        {.name = "SHOT_COMPLETED", .field = &Addresses::shot_completed,
+         .offset = 3, .bytes = "FF 43 40 C7 43 34 00 00 00 00 C6 83 9E 00 00 00 01",
+         .vmpless_bytes = "0F 57 C0 F3 0F 11 40 34 48 8B 84 24 C0 04 00 00 C6 80 9E 00 00 00 01",
+         .vmpless_offset = 3},
+        {.name = "HELD_FIRE_CALL", .field = &Addresses::held_fire_call,
+         .offset = 11, .bytes = "45 33 C9 48 8B CF 44 89 7C 24 20 E8 ? ? ? ? EB 08 48 8B CF E8",
+         .vmpless_bytes = "45 33 C9 4C 8D 44 24 50 48 8D 54 24 38 48 8B 8C 24 10 05 00 00 E8 ? ? ? ? EB 0D",
+         .vmpless_offset = 21},
         {.name  = "LOCOMOTION_UPDATE",
          .field = &Addresses::locomotion_update,
          .bytes =
