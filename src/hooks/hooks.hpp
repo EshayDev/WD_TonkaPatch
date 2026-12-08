@@ -20,7 +20,6 @@
 #include "hooks/revered_vigilante.hpp"
 #include "hooks/sprint_strafe.hpp"
 #include "hooks/texture_streaming.hpp"
-#include "hooks/tower_fast_travel.hpp"
 #include "hooks/ulc_weapons.hpp"
 #include "hooks/ultrawide.hpp"
 #include "registry/registry.hpp"
@@ -31,7 +30,6 @@ namespace hooks {
                                game::AudioDiagnosticsHook,
                                game::SurroundOutputHook,
                                game::DigitalAudioHook,
-                               game::GameDataHook,
                                game::FlipModelHook,
                                game::DlaaHook,
                                game::FrameGenerationHook,
@@ -45,7 +43,6 @@ namespace hooks {
                                game::NetworkAdapterHook,
                                game::UlcWeaponsHook,
                                game::OnlineRewardsHook,
-                               game::TowerFastTravelHook,
                                game::DrivingProfilerHook,
                                game::ReveredVigilanteHook,
                                game::MouseInputHook,

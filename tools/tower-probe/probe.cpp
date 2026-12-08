@@ -1,4 +1,5 @@
 // Runs the production updater against simulated native entity/inventory APIs.
+#include <algorithm>
 #include <cstdio>
 
 #include <map>
@@ -7,18 +8,6 @@
 #include <vector>
 
 #include "../../src/hooks/tower_fast_travel.cpp"
-
-namespace hooks {
-    auto registry() -> Registry<AllHooks> & {
-        static Registry<AllHooks> instance;
-        return instance;
-    }
-    namespace gameplay_update {
-        auto install(std::uintptr_t) -> bool {
-            return true;
-        }
-    } // namespace gameplay_update
-} // namespace hooks
 
 auto log::get(std::string_view) -> std::shared_ptr<spdlog::logger> {
     static auto logger = [] {
@@ -82,7 +71,11 @@ namespace {
 
 int main() {
     using namespace hooks::tower_fast_travel;
-    using Tag = game::TowerFastTravelHook;
+    const auto enable = [](bool on) {
+        mINI::INIStructure ini;
+        ini["Tower Fast Travel"]["Enabled"] = on ? "true" : "false";
+        configure(ini);
+    };
     write(context.data() + 0x28, std::uint64_t {42});
     write(objects[42].data() + 0xE0, "player.MainCharacter.PawnPlayer.Aiden2");
     g_local_context = local_context;
@@ -90,8 +83,7 @@ int main() {
     g_item_count    = item_count;
     g_map_event     = event;
     g_popup         = popup;
-    g_ready.store(true);
-    hooks::registry().set_enabled<Tag>(true);
+    enable(true);
 
     update(1000);
     CHECK(events == 0); // ASI without companion data must be inert.
@@ -120,10 +112,10 @@ int main() {
     update(4000);
     CHECK(shown[data::towers[10].entity]);
     CHECK(!shown[data::locked_marker]);
-    hooks::registry().set_enabled<Tag>(false);
+    enable(false);
     update(5000);
     CHECK(std::ranges::none_of(shown, [](const auto &entry) { return entry.second; }));
-    hooks::registry().set_enabled<Tag>(true);
+    enable(true);
     update(6000);
     CHECK(shown[data::towers[0].entity] && shown[data::towers[10].entity]);
 

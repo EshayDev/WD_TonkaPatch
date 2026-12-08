@@ -19,6 +19,16 @@
 - Use the active network adapter for online play, ignoring secondary or virtual adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
 - Unlock Notoriety perks and Online Contract rewards without the need for online play.
+- Fix the profiler not opening at driving speeds.
+- Remove civilian reputation penalties and reward civilian injuries and kills.
+- Remove mouse acceleration and camera turn speed limits.
+- Use the original menu cursor without framerate lag.
+- Disable the magnetic aim assist.
+- Reduce texture streaming stutter.
+- Use more CPU cores for the engine's frame jobs.
+
+## Optional game data add-on
+
 - Add fast travel points to unlocked ctOS towers.
 - Make vanilla street events far more frequent.
 - Increase pedestrian, traffic and parked car density.
@@ -28,17 +38,14 @@
 - Fix the phone zoom out animation rarely playing after a respawn.
 - Restore rain ripples on street puddles.
 - Add depth of field to takedown cameras.
-- Fix the profiler not opening at driving speeds.
-- Remove civilian reputation penalties and reward civilian injuries and kills.
-- Remove mouse acceleration and camera turn speed limits.
-- Use the original menu cursor without framerate lag.
-- Disable the magnetic aim assist.
-- Reduce texture streaming stutter.
-- Use more CPU cores for the engine's frame jobs.
 
-## Configuration
+## Installation & Config
 
-Open **`WD_TonkaPatch.ini`** to adjust settings.
+Place `WD_TonkaPatch.asi`, `WD_TonkaPatch.ini`, `nvngx_dlss.dll` and the `streamline` folder beside the game's executable.
+
+For the optional game data features, install `WD_TonkaPatch_GameData.asi` and `WD_TonkaPatch_GameData.ini` beside the core. Leave the add-on out if you already have mods that change the same game data.
+
+Configure each plugin in its own INI. Restart the game after changing game data options.
 
 ## Building
 

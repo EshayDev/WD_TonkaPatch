@@ -11,7 +11,7 @@
 #include <safetyhook/inline_hook.hpp>
 
 #include "early/api_hook.hpp"
-#include "early/early.hpp"
+#include "early/game_data.hpp"
 #include "gamedata/virtual_patch.hpp"
 #include "plugin_info.hpp"
 #include "resources/data_resources.hpp"

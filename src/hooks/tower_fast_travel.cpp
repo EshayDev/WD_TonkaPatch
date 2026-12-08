@@ -8,13 +8,15 @@
 
 #include "logger.hpp"
 
-#include "hooks/gameplay_update.hpp"
-#include "hooks/hooks.hpp"
+#include "addon/gameplay_api.hpp"
+#include "hooks/online_disconnect.hpp"
+#include "registry/parsers.hpp"
 #include "hooks/tower_fast_travel_data.hpp"
 
 namespace hooks::tower_fast_travel {
     namespace {
-        using Tag                         = game::TowerFastTravelHook;
+        std::atomic<int> g_capture_key {};
+        std::atomic<bool> g_enabled {};
         using LocalContext                = const std::uint8_t *(*)();
         using EntityReference             = const std::uint8_t *(*)(std::uint64_t);
         using ItemCount                   = std::uint32_t (*)(std::uint64_t, const char *);
@@ -25,7 +27,6 @@ namespace hooks::tower_fast_travel {
         ItemCount         g_item_count    = nullptr;
         MapPointEvent     g_map_event     = nullptr;
         MapMarkerPopup    g_popup         = nullptr;
-        std::atomic<bool> g_ready {false};
         std::uint64_t     g_next_check     = 0;
         std::uint64_t     g_next_refresh   = 0;
         int               g_reported_count = -1;
@@ -73,7 +74,7 @@ namespace hooks::tower_fast_travel {
     } // namespace
 
     void capture_position() {
-        const int  key  = registry().config<Tag>().capture_key.get();
+        const int  key  = g_capture_key.load(std::memory_order_relaxed);
         const bool down = key != 0 && (GetAsyncKeyState(key) & 0x8000) != 0;
         const bool pressed = down && !g_capture_down;
         g_capture_down     = down;
@@ -95,9 +96,6 @@ namespace hooks::tower_fast_travel {
     }
 
     void update(std::uint64_t now) {
-        if (!g_ready.load(std::memory_order_acquire)) {
-            return;
-        }
         capture_position();
         if (now < g_next_check) {
             return;
@@ -131,7 +129,7 @@ namespace hooks::tower_fast_travel {
         }
         g_missing_checks   = 0;
         const auto *name   = read<const char *>(pawn + 0xE0);
-        const bool  active = registry().enabled<Tag>() && name &&
+        const bool  active = g_enabled.load(std::memory_order_relaxed) && name &&
                              std::strcmp(name, "player.MainCharacter.PawnPlayer.dlc01_TBone") != 0;
         // Reapply occasionally for same-address pool reuse after reload/travel.
         const bool refresh = now >= g_next_refresh;
@@ -159,12 +157,18 @@ namespace hooks::tower_fast_travel {
             g_reported_count = unlocked;
         }
     }
-} // namespace hooks::tower_fast_travel
+    void configure(const mINI::INIStructure &ini) {
+        const auto section = ini.get("Tower Fast Travel");
+        g_enabled.store(default_parser<bool> {}(section.get("Enabled")));
+        g_capture_key.store(section.has("CaptureKey") ? disconnect_hotkey_parser {}(section.get("CaptureKey")) : 0);
+    }
 
-namespace hooks {
-    auto HookTraits<game::TowerFastTravelHook>::install(const Addrs &addrs) -> bool {
-        using namespace tower_fast_travel;
-        const auto call = *addrs.local_player_context_call;
+    bool initialize(const TowerAddresses &a) {
+        if (!a.local_context_call || !a.entity_reference || !a.item_count || !a.map_event || !a.marker_popup) {
+            log::get()->warn("TowerFastTravel: required game addresses unavailable");
+            return false;
+        }
+        const auto call = a.local_context_call;
         if (*reinterpret_cast<const std::uint8_t *>(call) != 0xE8) {
             return false;
         }
@@ -172,15 +176,27 @@ namespace hooks {
         std::memcpy(&displacement, reinterpret_cast<const void *>(call + 1), sizeof(displacement));
         g_local_context =
             reinterpret_cast<LocalContext>(call + 5 + static_cast<std::intptr_t>(displacement));
-        g_reference  = reinterpret_cast<EntityReference>(*addrs.entity_reference);
-        g_item_count = reinterpret_cast<ItemCount>(*addrs.inventory_item_count);
-        g_map_event  = reinterpret_cast<MapPointEvent>(*addrs.map_point_event);
-        g_popup      = reinterpret_cast<MapMarkerPopup>(*addrs.map_marker_popup);
-        if (!gameplay_update::install(*addrs.gameplay_update)) {
-            return false;
-        }
-        g_ready.store(true, std::memory_order_release);
+        g_reference  = reinterpret_cast<EntityReference>(a.entity_reference);
+        g_item_count = reinterpret_cast<ItemCount>(a.item_count);
+        g_map_event  = reinterpret_cast<MapPointEvent>(a.map_event);
+        g_popup      = reinterpret_cast<MapMarkerPopup>(a.marker_popup);
         log::get()->info("TowerFastTravel: waiting for local player and companion tower data");
         return true;
     }
-} // namespace hooks
+
+    void connect(const std::filesystem::path &core_path) {
+        // ASI loaders may visit the two files in either order, including from a
+        // plugins subdirectory outside the normal DLL search path. Keep the core
+        // resident for the lifetime of the callback.
+        const auto core = LoadLibraryExW(core_path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        const auto entry = core ? GetProcAddress(core, "TonkaPatch_RegisterTowerV1") : nullptr;
+        if (!entry) {
+            log::get()->error("TowerFastTravel: install the matching core ASI beside the add-on");
+            if (core) {
+                FreeLibrary(core);
+            }
+            return;
+        }
+        reinterpret_cast<RegisterTower>(entry)(&initialize, &update);
+    }
+} // namespace hooks::tower_fast_travel

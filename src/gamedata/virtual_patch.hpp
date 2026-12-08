@@ -28,7 +28,7 @@ namespace gamedata {
 
     struct BuildInput {
         std::filesystem::path data_dir; // game data_win64
-        std::filesystem::path cache;    // WD_TonkaPatch.cache
+        std::filesystem::path cache;    // Cache beside the game-data add-on.
         Features              features;
         std::string_view      towers_spec; // data/tower_fast_travel.json
         std::string_view      tuning_spec; // data/world_tuning.json

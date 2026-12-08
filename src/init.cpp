@@ -24,6 +24,7 @@
 #include "early/early.hpp"
 #include "game/addresses.hpp"
 #include "hooks/hooks.hpp"
+#include "hooks/gameplay_update.hpp"
 #include "mem/signatures.hpp"
 #include "mem/trampoline_pool.hpp"
 #include "plugin_info.hpp"
@@ -214,6 +215,7 @@ namespace init {
                 log::get()->critical("install_all failed: unknown exception");
                 return;
             }
+            hooks::gameplay_update::core_ready(addrs);
             log::get()->info("Hook registry initialized");
             diagnostics::crash_journal::write_init_complete();
 
@@ -284,22 +286,6 @@ namespace init {
                             : mode == "both" ? early::Surround71::both
                                              : early::Surround71::upmix;
         early::install_xaudio(audio);
-
-        // Game-data edits, served from memory as the game reads patch1.
-        gamedata::Features data;
-        data.towers       = get_bool("Tower Fast Travel", "Enabled", "false");
-        data.events       = get_bool("Street Events", "Enabled", "false");
-        const bool crowds = get_bool("Population Density", "Enabled", "false");
-        data.parked_cars  = crowds && get_bool("Population Density", "ParkedCars", "true");
-        data.civilians    = crowds && get_bool("Population Density", "Civilians", "true");
-        data.traffic      = crowds && get_bool("Population Density", "Traffic", "true");
-        data.system_keys  = get_bool("Buyable System Keys", "Enabled", "false");
-        data.ragdoll      = get_bool("Ragdoll Damage", "Enabled", "true");
-        data.stealth_walk = get_bool("Stealth Walk", "Enabled", "true");
-        data.phone_zoom   = get_bool("Respawn Animation", "Enabled", "true");
-        data.puddle_ripples = get_bool("Puddle Ripples", "Enabled", "true");
-        data.takedown_dof   = get_bool("Takedown Depth of Field", "Enabled", "false");
-        early::install_game_data(module, data);
     }
 
 #pragma clang diagnostic push

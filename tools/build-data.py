@@ -275,10 +275,7 @@ def build(data_dir, output, features=FEATURES, base_patch1=None):
     (output/'tonkapatch-data-build.json').write_text(json.dumps(manifest,indent=2)+'\n')
     print(f'Built {output}: {", ".join(features)}.')
     print(f'{len(replacements)} resources changed; every other patch1 entry verified unchanged.')
-    if 'towers' in features:
-        print('Not installed. Use with [Tower Fast Travel] Enabled=true in WD_TonkaPatch.ini.')
-    else:
-        print('Not installed.')
+    print('Not installed.')
     return manifest
 
 
