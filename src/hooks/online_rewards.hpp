@@ -42,7 +42,8 @@ namespace hooks {
             &Addrs::notoriety_ui_bar,
             &Addrs::notoriety_ui_detail,
         });
-        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
+        static constexpr auto optional_patterns =
+            std::array<PatternField, 1> {&Addrs::reward_list_event};
 
         struct Config : config_base<Config> {
             ini_field<bool>              notoriety {section, "NotorietySkills", true};

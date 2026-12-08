@@ -32,12 +32,18 @@ namespace hooks {
         static constexpr bool             enabled_by_default = true;
         static constexpr auto             required_patterns =
             std::array<PatternField, 2> {&Addrs::gameplay_update, &Addrs::udp_receive_complete};
-        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
+        static constexpr auto optional_patterns =
+            std::to_array<PatternField>({&Addrs::portal_availability,
+                                         &Addrs::invasion_victim,
+                                         &Addrs::phone_message,
+                                         &Addrs::reward_session_state});
 
         struct Config : config_base<Config> {
             ini_field<int, disconnect_hotkey_parser> hotkey {section, "Hotkey", VK_F10};
-            static constexpr std::size_t             field_count = 1;
-            static constexpr auto                    field_ptrs  = std::tuple {&Config::hotkey};
+            ini_field<bool>                          invasion_alert {section, "InvasionAlert", true};
+            static constexpr std::size_t             field_count = 2;
+            static constexpr auto                    field_ptrs =
+                std::tuple {&Config::hotkey, &Config::invasion_alert};
         };
 
         static auto install(const Addrs &addrs) -> bool;

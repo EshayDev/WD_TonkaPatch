@@ -47,6 +47,17 @@ namespace hooks::online_rewards::data {
         {"Superhighway reward flag", "ItemLists.2548329197", "AccessId.650120443", true},
     });
 
+    // rewardhudnotification keys shown by the weapon and loadout lists above.
+    inline constexpr std::array<std::uint32_t, 7> notifications {
+        449514573U,
+        497469524U,
+        2587896503U,
+        2637033134U,
+        183691765U,
+        3908494304U,
+        116949708U, // shared by the last two loadouts
+    };
+
     // playerprogressionsystem_232d1c9e.obj / MultiPlayer / Notoriety /
     // NotorietyPerks. Keep the override restricted to these six descriptors.
     inline constexpr std::array<std::uint32_t, 6> perks {

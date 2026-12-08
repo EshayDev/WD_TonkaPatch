@@ -36,7 +36,10 @@ namespace hooks::online_rewards {
         std::uint8_t *const        *g_progression = nullptr;
         std::uint8_t *const        *g_awards      = nullptr;
         const std::uint8_t *const  *g_tracking    = nullptr;
-        mem::MidHook                g_perk_hook;
+        mem::MidHook                g_perk_hook, g_list_hook;
+        // A list that didn't grant its item is retried rarely, not every second.
+        std::array<std::uint64_t, data::rewards.size()> g_retry_at {};
+        unsigned                                        g_silenced = 0;
         std::array<mem::MidHook, 4> g_ui_hooks;
         std::atomic<bool>           g_ready {false};
         std::uint8_t               *g_last_progression  = nullptr;
@@ -132,6 +135,32 @@ namespace hooks::online_rewards {
                     auto &state = game::is_vmpless() ? regs.rdx : regs.rdi;
                     state = 3; // native UI "unlocked" state; no progression/stat writes
                 }
+            }
+        };
+
+        struct RewardListEvent {
+            static constexpr std::string_view name = "OnlineRewards.ListEvent";
+            void                              operator()(mem::Registers &regs) const {
+                const auto *list = reinterpret_cast<const std::uint8_t *>(regs.r8);
+                if (!list || !g_ready.load(std::memory_order_acquire) ||
+                    !registry().enabled<Tag>() || !registry().config<Tag>().contracts.get()) {
+                    return;
+                }
+                // CItemList +20h is its "Progression reward" popup. Run lists
+                // for rewards we unlock as event 14 (CheatNoFeedback): the same
+                // items, no popup, whoever runs the list.
+                const auto *popup = read<const std::uint8_t *>(list + 0x20);
+                if (!popup || std::ranges::find(data::notifications,
+                                                read<std::uint32_t>(popup + 0x18)) ==
+                                  data::notifications.end()) {
+                    return;
+                }
+                if (g_silenced++ < 20) {
+                    log::get()->info("OnlineRewards: silenced the popup of list {} (event {})",
+                                     read<std::uint32_t>(list + 0x18),
+                                     static_cast<std::uint32_t>(regs.rdx));
+                }
+                regs.rdx = 14;
             }
         };
 
@@ -311,15 +340,18 @@ namespace hooks::online_rewards {
         const auto &config = registry().config<Tag>();
         if (now >= g_next_rewards) {
             g_next_rewards = now + 1000;
-            for (const auto &reward : data::rewards) {
+            for (std::size_t i = 0; i < data::rewards.size(); ++i) {
+                const auto &reward = data::rewards[i];
                 if (!(reward.achievement ? config.achievements.get() : config.contracts.get()) ||
-                    g_has_access(player, reward.access)) {
+                    now < g_retry_at[i] || g_has_access(player, reward.access)) {
                     continue;
                 }
+                g_retry_at[i] = now + 60000;
                 g_execute_reward(player, reward.list);
-                if (g_has_access(player, reward.access)) {
-                    log::get()->info("OnlineRewards: unlocked {}", reward.name);
-                }
+                const bool unlocked = g_has_access(player, reward.access);
+                log::get()->info("OnlineRewards: {} {}",
+                                 unlocked ? "unlocked" : "waiting for",
+                                 reward.name);
             }
         }
         if (config.achievements.get()) {
@@ -381,6 +413,14 @@ namespace hooks {
             }
             g_perk_hook.reset();
             return false;
+        }
+        if (addrs.reward_list_event) {
+            auto list = mem::make_hook<RewardListEvent>(*addrs.reward_list_event);
+            if (list) {
+                g_list_hook = std::move(*list);
+            } else {
+                log::get()->warn("OnlineRewards: {}", list.error());
+            }
         }
         g_ready.store(true, std::memory_order_release);
         log::get()->info(

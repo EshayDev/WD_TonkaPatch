@@ -17,7 +17,8 @@
 - Restore the 30 FPS appearance of rain at high framerates.
 - Fix exaggerated sideways movement when sprinting at high framerates.
 - Restore the 30 FPS firing rate for sustained automatic fire at high framerates.
-- Leave stuck online sessions with a configurable hotkey.
+- Toggle online invasions and leave stuck online sessions with a configurable hotkey.
+- Show a message when another player invades.
 - Use the active network adapter for online play, ignoring secondary or virtual adapters.
 - Unlock the Gold D50, MP-412 and R-33B ULC weapons.
 - Unlock Notoriety perks and Online Contract rewards without the need for online play.
