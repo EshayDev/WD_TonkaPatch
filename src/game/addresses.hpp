@@ -122,6 +122,9 @@ namespace game {
         // Main loop's call handing the simulated frame to the renderer, and the
         // D3D11 layer's begin-pass (binds and clears a pass's targets).
         std::optional<std::uintptr_t> frame_kick_call, pass_begin;
+        // Audio options page loading its volumes: RCX the sound profile, RBX the
+        // page (VMPLESS: [RSP+20h] and [RSP+60h]).
+        std::optional<std::uintptr_t> audio_options_load;
     };
 
     struct ScanEntry {
@@ -482,5 +485,13 @@ namespace game {
          .field = &Addresses::pass_begin,
          .bytes =
              "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 55 41 56 48 83 EC 60 8B 41 24 48 8B 51 08 C6 41 20 01"},
+        // mov eax, [rcx+18h]; mov [rbx+0DCh], eax (music volume)
+        {.name   = "AUDIO_OPTIONS_LOAD",
+         .field  = &Addresses::audio_options_load,
+         .offset = 13,
+         .bytes =
+             "49 8B 43 10 48 8B 48 10 48 85 C9 74 24 8B 41 18 89 83 DC 00 00 00 8B 41 1C 89 83 E0 00 00 00",
+         .vmpless_bytes =
+             "48 8B 44 24 20 F3 0F 10 40 18 F3 0F 11 44 24 38 48 8B 44 24 60 F3 0F 10 44 24 38 F3 0F 11 80 DC 00 00 00"},
     });
 } // namespace game

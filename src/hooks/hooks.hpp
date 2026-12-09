@@ -2,6 +2,7 @@
 
 #include "hooks/anisotropic_filtering.hpp"
 #include "hooks/automatic_fire_rate.hpp"
+#include "hooks/autoplay_music.hpp"
 #include "hooks/background_play.hpp"
 #include "hooks/coat_physics.hpp"
 #include "hooks/dlaa.hpp"
@@ -54,6 +55,7 @@ namespace hooks {
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,
                                game::ImpulseTriggersHook,
+                               game::AutoplayMusicHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook,
