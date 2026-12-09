@@ -50,6 +50,8 @@ namespace hooks {
         std::atomic<bool>                  g_want {false};    // the menu cursor is up
         bool                               g_shown   = false; // last state handled (UI thread)
         bool                               g_clipped = false;
+        bool                               g_restore_input = false; // focus lost, not yet restored
+        std::atomic<bool>                  g_mouse_shared {false};  // exclusive mode was refused
         HCURSOR                            g_arrow   = nullptr;
         HCURSOR                            g_custom_cursor = nullptr;
         int                                g_cursor_size   = 0;
@@ -122,6 +124,21 @@ namespace hooks {
                 registry().enabled<Tag>()) {
                 apply_cursor();
                 return TRUE;
+            }
+            // The game's button-down handler reacquires its DirectInput devices and
+            // throws away queued keyboard events, so keys held during a click get
+            // stuck. An exclusive mouse never sends it these messages; ours does.
+            // Pass on only the click that restores input after losing focus.
+            if (message == WM_KILLFOCUS) {
+                g_restore_input = true;
+            } else if (message == WM_ACTIVATE && wparam == WA_ACTIVE) {
+                g_restore_input = false; // the game restores input itself here
+            } else if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+                       message == WM_MBUTTONDOWN) {
+                if (g_mouse_shared.load(std::memory_order_relaxed) && !g_restore_input) {
+                    return 0;
+                }
+                g_restore_input = false;
             }
             const WNDPROC previous = g_previous_proc;
             if (message == WM_NCDESTROY) {
@@ -390,6 +407,7 @@ namespace hooks {
             DWORD wanted = flags;
             if ((flags & kExclusive) != 0 && is_mouse(device)) {
                 wanted = (flags & ~kExclusive) | kNonExclusive;
+                g_mouse_shared.store(true, std::memory_order_relaxed);
             }
             const HRESULT result =
                 g_coop_hooks[Which].call<HRESULT>(device, window, wanted);

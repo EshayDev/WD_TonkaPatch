@@ -26,8 +26,9 @@ namespace hooks {
 
         static constexpr auto required_patterns =
             std::array<PatternField, 1> {&Addrs::focus_loss_pause};
-        static constexpr auto optional_patterns = std::array<PatternField, 0> {};
-        using Config                            = empty_config;
+        static constexpr auto optional_patterns =
+            std::array<PatternField, 1> {&Addrs::mouse_driver_update};
+        using Config = empty_config;
 
         static auto install(const Addrs &addrs) -> bool;
     };

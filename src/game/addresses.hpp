@@ -50,6 +50,8 @@ namespace game {
         // CDriverGame update: JNZ past the automatic pause-menu request after
         // comparing the window-active byte at +1C1h with zero (bpl).
         std::optional<std::uintptr_t> focus_loss_pause;
+        // CInputDriverMouseImpl update (sub_7FFBFD941AD0).
+        std::optional<std::uintptr_t> mouse_driver_update;
         // Mesh-cloth solver entry and its type-0 pose reconstruction call.
         // Secondary-motion setup: MULSS xmm1,[1/30], with actual frame dt in xmm8.
         std::optional<std::uintptr_t> cloth_step, cloth_pose_call, secondary_motion_compensation;
@@ -165,6 +167,9 @@ namespace game {
          .bytes = "40 38 ? C2 01 00 00 0F 84 ? ? ? ? 40 38 ? C1 01 00 00 0F 85 ? ? ? ? 48 8B 0D",
          .vmpless_bytes = "0F B6 80 C2 01 00 00 85 C0 0F 84 ? ? ? ? 48 8B 84 24 A0 01 00 00 0F B6 80 C1 01 00 00 85 C0 0F 85 ? ? ? ?",
          .vmpless_offset = 32},
+        {.name  = "MOUSE_DRIVER_UPDATE",
+         .field = &Addresses::mouse_driver_update,
+         .bytes = "40 55 57 41 54 48 8D AC 24 70 E8 FF FF B8 90 18 00 00 E8 ? ? ? ? 48 2B E0 80 79 50 00 4C 8B E2 48 8B F9"},
         {.name  = "CLOTH_STEP",
          .field = &Addresses::cloth_step,
          .bytes =
