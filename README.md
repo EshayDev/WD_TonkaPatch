@@ -26,6 +26,7 @@
 - Remove civilian reputation penalties and reward civilian injuries and kills.
 - Remove mouse acceleration and camera turn speed limits.
 - Use the original menu cursor without framerate lag.
+- Restore impulse trigger rumble on Xbox controllers.
 - Disable the magnetic aim assist.
 - Reduce texture streaming stutter.
 - Use more CPU cores for the engine's frame jobs.

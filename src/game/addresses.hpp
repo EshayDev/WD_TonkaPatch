@@ -52,6 +52,8 @@ namespace game {
         std::optional<std::uintptr_t> focus_loss_pause;
         // CInputDriverMouseImpl update (sub_7FFBFD941AD0).
         std::optional<std::uintptr_t> mouse_driver_update;
+        // CInputDriverGamepadImpl two-motor vibration (sub_7FFBFD931B80), the XInputSetState caller.
+        std::optional<std::uintptr_t> pad_set_vibration;
         // Mesh-cloth solver entry and its type-0 pose reconstruction call.
         // Secondary-motion setup: MULSS xmm1,[1/30], with actual frame dt in xmm8.
         std::optional<std::uintptr_t> cloth_step, cloth_pose_call, secondary_motion_compensation;
@@ -170,6 +172,9 @@ namespace game {
         {.name  = "MOUSE_DRIVER_UPDATE",
          .field = &Addresses::mouse_driver_update,
          .bytes = "40 55 57 41 54 48 8D AC 24 70 E8 FF FF B8 90 18 00 00 E8 ? ? ? ? 48 2B E0 80 79 50 00 4C 8B E2 48 8B F9"},
+        {.name  = "PAD_SET_VIBRATION",
+         .field = &Addresses::pad_set_vibration,
+         .bytes = "40 53 48 83 EC 20 33 C0 48 8D 91 B4 01 00 00 48 8B D9 89 02 38 41 1C"},
         {.name  = "CLOTH_STEP",
          .field = &Addresses::cloth_step,
          .bytes =

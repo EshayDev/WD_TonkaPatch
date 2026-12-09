@@ -12,6 +12,7 @@
 #include "hooks/frame_stats.hpp"
 #include "hooks/hardware_cursor.hpp"
 #include "hooks/hbao_intensity.hpp"
+#include "hooks/impulse_triggers.hpp"
 #include "hooks/input_fixes.hpp"
 #include "hooks/intro_skip.hpp"
 #include "hooks/job_threads.hpp"
@@ -52,6 +53,7 @@ namespace hooks {
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,
+                               game::ImpulseTriggersHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook,
