@@ -1,5 +1,6 @@
 #include "hooks/frame_generation.hpp"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -37,11 +38,30 @@ namespace hooks {
         std::vector<std::string> g_passes;
 #pragma clang diagnostic pop
 
+        std::atomic<bool> g_in_menu {false};
+
+        // The main loop's object is also the pause manager (sub_7FFBFD63D550):
+        // +40h how many things ask for a pause, +68h paused, +6Ah requests are
+        // ignored. Online sessions keep running, but menus still ask.
+        void update_menu(const std::byte *engine) {
+            const auto requests = *reinterpret_cast<const std::uint32_t *>(engine + 0x40);
+            const bool paused   = engine[0x68] != std::byte {0};
+            const bool ignored  = engine[0x6A] != std::byte {0};
+            const bool menu     = paused || (requests != 0 && !ignored);
+            if (g_in_menu.exchange(menu) != menu) {
+                log::get()->info("FrameGeneration: menu {} (paused {}, {} requests)",
+                                 menu ? "open" : "closed",
+                                 paused,
+                                 requests);
+            }
+        }
+
         // Main loop (sub_7FFBFE2236A0): hands the frame simulated last to the
         // renderer (sub_7FFBFD638750), then simulates the next one while that
         // renders. Sleeping right after the hand-over delays neither the
         // previous frame's rendering nor the next one's input.
-        auto detour_kick(void *engine) -> std::uintptr_t {
+        auto detour_kick(std::byte *engine) -> std::uintptr_t {
+            update_menu(engine);
             streamline_fg::before_kick();
             const auto result = g_kick.unsafe_call<std::uintptr_t>(engine);
             streamline_fg::after_kick(registry().config<Tag>().base_fps_cap.get());
@@ -113,6 +133,10 @@ namespace hooks {
             }
             log::get()->info("FrameGen: {} passes:{}", g_passes.size(), text);
             g_passes.clear();
+        }
+
+        auto in_menu() -> bool {
+            return g_in_menu.load(std::memory_order_relaxed);
         }
     } // namespace frame_generation
 

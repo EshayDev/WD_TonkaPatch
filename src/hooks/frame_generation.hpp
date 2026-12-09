@@ -63,5 +63,7 @@ namespace hooks {
     namespace frame_generation {
         // At each of the game's Presents; logs the frame's passes if asked to.
         void frame_presented(bool log_passes);
+        // A menu that stops the game is up (pause, map, progress, online contracts).
+        auto in_menu() -> bool;
     } // namespace frame_generation
 } // namespace hooks

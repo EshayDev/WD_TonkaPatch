@@ -852,7 +852,10 @@ namespace proxy_present {
         f.has_inputs   = slot.has_inputs;
         f.has_hudless  = slot.has_inputs && slot.has_hudless;
         f.camera       = slot.camera;
-        s.warm         = slot.has_inputs ? std::min(s.warm + 1, kWarmup) : 0;
+        // Menus can still resolve TXAA. Generation must be off there, or Reflex
+        // goes on holding the game to half the frame rate limit.
+        const bool scene = slot.has_inputs && !hooks::frame_generation::in_menu();
+        s.warm           = scene ? std::min(s.warm + 1, kWarmup) : 0;
         f.generate =
             s.warm >= kWarmup && reg.enabled<Tag>() && reg.config<Tag>().generate.get();
         {
