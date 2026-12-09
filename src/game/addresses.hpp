@@ -125,6 +125,18 @@ namespace game {
         // Audio options page loading its volumes: RCX the sound profile, RBX the
         // page (VMPLESS: [RSP+20h] and [RSP+60h]).
         std::optional<std::uintptr_t> audio_options_load;
+        // Weapon slide blowback (from NexusTools): the per-frame blowback update
+        // (sub_7FFBFE4C1430(component, dt)), its call that writes the slide bone
+        // (sub_7FFBFDDAADC0(skeleton, bone, translation)), the bone model-space
+        // resolve (sub_7FFBFE945140(pose, bone)), the player weapon holder update
+        // (sub_7FFBFEE4D930(holder)), and the weapon's clip ammo and fire mode
+        // getters (sub_7FFBFE3977A0 / sub_7FFBFE28D1D0(weapon)).
+        std::optional<std::uintptr_t> blowback_update, blowback_bone_call, bone_resolve,
+            weapon_holder_update, weapon_clip_ammo, weapon_fire_mode;
+        // Pause menu (from NexusTools): opening it (sub_7FFBFE3E6860(menu)), the
+        // audio state switch (sub_7FFBFD640480(audio, on, persist, state, force))
+        // and a `mov rcx, [audio manager]` that names the audio manager global.
+        std::optional<std::uintptr_t> pause_menu_open, audio_state_set, audio_manager_ref;
     };
 
     struct ScanEntry {
@@ -493,5 +505,47 @@ namespace game {
              "49 8B 43 10 48 8B 48 10 48 85 C9 74 24 8B 41 18 89 83 DC 00 00 00 8B 41 1C 89 83 E0 00 00 00",
          .vmpless_bytes =
              "48 8B 44 24 20 F3 0F 10 40 18 F3 0F 11 44 24 38 48 8B 44 24 60 F3 0F 10 44 24 38 F3 0F 11 80 DC 00 00 00"},
+        // NexusTools patterns; the VMPLESS variants are untested here.
+        {.name  = "BLOWBACK_UPDATE",
+         .field = &Addresses::blowback_update,
+         .bytes = "48 8B C4 48 89 58 ? 48 89 70 ? 57 48 81 EC ? ? ? ? 0F 29 78 ? 48 8B F9",
+         .vmpless_bytes =
+             "F3 0F 11 4C 24 ? 48 89 4C 24 ? 48 81 EC ? ? ? ? 48 8B 8C 24 ? ? ? ? E8 ? ? ? ? 48 8B 84 24 ? ? ? ? 0F B6 80 ? ? ? ? 85 C0 74 ? 48 8D 4C 24"},
+        {.name  = "BLOWBACK_BONE_CALL",
+         .field = &Addresses::blowback_bone_call,
+         .bytes = "E8 ? ? ? ? 44 0F 28 54 24 ? 44 0F 28 4C 24 ? 44 0F 28 44 24 ? 48 83 BF ? ? ? ? 00",
+         .vmpless_bytes =
+             "E8 ? ? ? ? 48 8B 84 24 ? ? ? ? 48 8B 80 ? ? ? ? 48 89 84 24 ? ? ? ? 48 83 BC 24 ? ? ? ? 00 0F 86 ? ? ? ? 48 8B 84 24 ? ? ? ? 48 05 ? ? ? ? 48 8D 94 24"},
+        {.name  = "BONE_RESOLVE",
+         .field = &Addresses::bone_resolve,
+         .bytes = "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 8B DA 48 8B F9 ? ? ? ? 48 C1 E6"},
+        {.name  = "WEAPON_HOLDER_UPDATE",
+         .field = &Addresses::weapon_holder_update,
+         .bytes = "40 53 48 83 EC ? 48 8B D9 48 8B 89 ? ? ? ? E8 ? ? ? ? 84 C0 74 ? 80 BB ? ? ? ? 00",
+         .vmpless_bytes =
+             "48 89 4C 24 ? 48 83 EC ? 48 8B 44 24 ? 48 8B 88 ? ? ? ? E8 ? ? ? ? 0F B6 C0 85 C0 74 ? 48 8B 44 24 ? 0F B6 80"},
+        {.name  = "WEAPON_CLIP_AMMO",
+         .field = &Addresses::weapon_clip_ammo,
+         .bytes = "40 53 48 83 EC ? 48 8B 81 ? ? ? ? 48 83 78 ? 00 75",
+         .vmpless_bytes =
+             "48 89 4C 24 ? 48 83 EC ? 48 8B 44 24 ? 48 8B 80 ? ? ? ? 48 89 44 24 ? 48 8B 44 24 ? 48 8B 40 ? 48 89 44 24 ? 48 83 7C 24 ? 00 74 ? C7 44 24 ? ? ? ? ? EB ? C7 44 24 ? 00 00 00 00 0F B6 44 24 ? 85 C0 74 ? 48 8B 44 24 ? 48 05 ? ? ? ? 48 8B D0 48 8B 4C 24 ? E8 ? ? ? ? E9"},
+        {.name  = "WEAPON_FIRE_MODE",
+         .field = &Addresses::weapon_fire_mode,
+         .bytes =
+             "40 53 48 83 EC ? 48 8B 81 ? ? ? ? 48 8B 58 ? 48 85 DB 74 ? 48 83 3D ? ? ? ? 00 75 ? 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 48 8B CB E8 ? ? ? ? 48 85 C0 74 ? 48 8B 80 ? ? ? ? 48 85 C0 74 ? 8B 80 ? ? ? ? 48 83 C4 ? 5B C3 B8",
+         .vmpless_bytes =
+             "48 89 4C 24 ? 48 83 EC ? 48 8B 44 24 ? 48 8B 80 ? ? ? ? 48 89 44 24 ? 48 8B 44 24 ? 48 8B 40 ? 48 89 44 24 ? 48 83 7C 24 ? 00 74 ? C7 44 24 ? ? ? ? ? EB ? C7 44 24 ? 00 00 00 00 0F B6 44 24 ? 85 C0 74 ? 48 8B 44 24 ? 48 8B 80 ? ? ? ? 48 89 44 24 ? 48 8B 44 24 ? 48 8B 40 ? 48 89 44 24 ? 48 8B 4C 24 ? E8 ? ? ? ? 48 89 44 24 ? 48 83 7C 24 ? 00 74 ? 48 8B 44 24 ? 48 83 B8 ? ? ? ? 00 74 ? 48 8B 44 24 ? 48 8B 80 ? ? ? ? 8B 80 ? ? ? ? 89 44 24 ? EB ? C7 44 24 ? ? ? ? ? 8B 44 24 ? EB ? B8"},
+        {.name  = "PAUSE_MENU_OPEN",
+         .field = &Addresses::pause_menu_open,
+         .bytes = "40 56 48 83 EC ? 80 B9 ? ? ? ? 00 48 8B F1 0F 85 ? ? ? ? 48 83 3D ? ? ? ? 00 48 89 5C 24",
+         .vmpless_bytes =
+             "48 89 4C 24 ? 48 81 EC ? ? ? ? 48 8B 84 24 ? ? ? ? 0F B6 80 ? ? ? ? 85 C0 74 ? E9 ? ? ? ? 48 8B 05 ? ? ? ? 48 89 44 24 ? B2 ? 48 8B 4C 24 ? E8 ? ? ? ? 48 89 44 24 ? 48 83 7C 24 ? 00 74 ? 48 8B 44 24 ? ? ? ? 48 8B 4C 24"},
+        {.name  = "AUDIO_STATE_SET",
+         .field = &Addresses::audio_state_set,
+         .bytes = "48 89 5C 24 ? 48 89 6C 24 ? 44 89 4C 24 ? 57"},
+        {.name  = "AUDIO_MANAGER_REF",
+         .field = &Addresses::audio_manager_ref,
+         .bytes = "48 8B 0D ? ? ? ? F6 41 14 40 75",
+         .vmpless_bytes = "48 8B 0D ? ? ? ? F6 41"},
     });
 } // namespace game

@@ -11,13 +11,14 @@ import tempfile
 import zlib
 
 from watchdogs_data import Archive, BinaryObject, Node, crc, path_hash
+import lua_bytecode
 import world_tuning
 
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = 'worlds/windy_city/generated/wlu/wlu_data_world.xml.data.fcb'
 ICONS = 'generated/databases/generic/mapicondescription.lib'
 STATIC = 'worlds/windy_city/generated/objectstaticdata.obj'
-FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk', 'phone-zoom', 'puddle-ripples', 'takedown-dof')
+FEATURES = ('towers', 'events') + world_tuning.DENSITY_FEATURES + ('system-keys', 'ragdoll', 'stealth-walk', 'phone-zoom', 'puddle-ripples', 'takedown-dof', 'bedbug-floor')
 
 
 def build_towers(read, replacements, sources_used):
@@ -194,6 +195,21 @@ def build_puddle_ripples(read, replacements, sources_used, spec):
     return {'materials':spec['resources']}
 
 
+def build_bedbug_floor(read, replacements, sources_used, spec):
+    name = spec['resource']
+    stock,sources_used[name] = read(name)
+    if f'{zlib.crc32(stock):08X}' != spec['crc'][0]:
+        raise ValueError(f'{name} is not stock; restore the original patch1 files')
+    script = lua_bytecode.load(stock)
+    handler = lua_bytecode.export_function(script,spec['function'].encode())
+    lua_bytecode.add_entity_call(handler,b'SetEntityPosition',spec['entity'].encode(),spec['position'])
+    patched = lua_bytecode.save(script)
+    if f'{zlib.crc32(patched):08X}' != spec['crc'][1]:
+        raise ValueError(f'Unexpected result patching {name}')
+    replacements[name] = patched
+    return {'function':spec['function']}
+
+
 def build_takedown_dof(read, replacements, sources_used, spec):
     name = spec['resource']
     data,sources_used[name] = read(name)
@@ -255,6 +271,8 @@ def build(data_dir, output, features=FEATURES, base_patch1=None):
         details['puddle-ripples'] = build_puddle_ripples(read,replacements,sources_used,tuning['puddle_ripples'])
     if 'takedown-dof' in features:
         details['takedown-dof'] = build_takedown_dof(read,replacements,sources_used,tuning['takedown_dof'])
+    if 'bedbug-floor' in features:
+        details['bedbug-floor'] = build_bedbug_floor(read,replacements,sources_used,tuning['bedbug_floor'])
 
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='tonkapatch-data-',dir=output) as temp:

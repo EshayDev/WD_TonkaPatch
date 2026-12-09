@@ -11,6 +11,7 @@
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_generation.hpp"
 #include "hooks/frame_stats.hpp"
+#include "hooks/gun_blowback.hpp"
 #include "hooks/hardware_cursor.hpp"
 #include "hooks/hbao_intensity.hpp"
 #include "hooks/impulse_triggers.hpp"
@@ -20,6 +21,7 @@
 #include "hooks/network_adapter.hpp"
 #include "hooks/online_disconnect.hpp"
 #include "hooks/online_rewards.hpp"
+#include "hooks/pause_music.hpp"
 #include "hooks/rain_streaks.hpp"
 #include "hooks/revered_vigilante.hpp"
 #include "hooks/sprint_strafe.hpp"
@@ -56,6 +58,8 @@ namespace hooks {
                                game::HardwareCursorHook,
                                game::ImpulseTriggersHook,
                                game::AutoplayMusicHook,
+                               game::PauseMusicHook,
+                               game::GunBlowbackHook,
                                game::FrameStatsHook,
                                game::TextureStreamingHook,
                                game::AnisotropicFilteringHook,

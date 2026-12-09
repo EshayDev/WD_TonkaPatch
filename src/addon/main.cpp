@@ -48,6 +48,7 @@ namespace {
         data.phone_zoom   = get_bool("Respawn Animation", "Enabled", "true");
         data.puddle_ripples = get_bool("Puddle Ripples", "Enabled", "true");
         data.takedown_dof   = get_bool("Takedown Depth of Field", "Enabled", "false");
+        data.bedbug_floor   = get_bool("Bedbug Floor", "Enabled", "true");
         early::install_game_data(module, data);
     }
 

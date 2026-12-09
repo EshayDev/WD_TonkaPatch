@@ -330,6 +330,17 @@
       }
     ]
   },
+  "bedbug_floor": {
+    "resource": "domino/user/windycity/main_missions/act_02/mission_08a/a02_m08a.a02_m08a.lua",
+    "_comment": "Shev's Bedbug fix from Living_City for Not a Job for Tyrone: above 60 fps Bedbug can fall through his house floor when the camera hack starts, failing the mission. The compiled mission script's handler (export.<function>) gains SetEntityPosition(self.<entity>, position) when the profiler reminder closes after the hack. CRC32 of the stock and patched script.",
+    "function": "f_930_Closed",
+    "entity": "A02_M08a_AI_Bedbug",
+    "position": [1451.85, 1711.7, 64.0],
+    "crc": [
+      "FF6C21C4",
+      "432BF9F8"
+    ]
+  },
   "takedown_dof": {
     "resource": "generated/databases/generic/cameraframingdatabase.lib",
     "_comment": "HeySlickThatsMe's Depth of Field During Takedowns: lens depth of field and a wider FOV for the takedown and kill cameras. Per record (text_hidName), child path -> field -> [stock hex, patched hex]; empty hex is an empty stored value. Derived from the mod's file with its exporter's zero-filled empty fields and float rounding left out.",

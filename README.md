@@ -28,6 +28,8 @@
 - Use the original menu cursor without framerate lag.
 - Restore impulse trigger rumble on Xbox controllers.
 - Fix autoplay music in vehicles being turned on after leaving the audio settings.
+- Fix the pause menu ambient music not playing.
+- Restore pistol slide blowback and lock the slide back on an empty magazine.
 - Disable the magnetic aim assist.
 - Reduce texture streaming stutter.
 - Use more CPU cores for the engine's frame jobs.
@@ -42,6 +44,7 @@
 - Fix rigid turning when walking in stealth with a pistol or rifle.
 - Fix the phone zoom out animation rarely playing after a respawn.
 - Restore rain ripples on street puddles.
+- Fix Bedbug falling through his house floor in Not a Job for Tyrone.
 - Add depth of field to takedown cameras.
 
 ## Installation & Config

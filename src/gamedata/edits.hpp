@@ -25,11 +25,12 @@ namespace gamedata {
         bool phone_zoom   = false;
         bool puddle_ripples = false;
         bool takedown_dof   = false;
+        bool bedbug_floor   = false;
 
         [[nodiscard]] auto any() const -> bool {
             return towers || events || parked_cars || civilians || traffic || system_keys ||
                    ragdoll || stealth_walk || phone_zoom || puddle_ripples ||
-                   takedown_dof;
+                   takedown_dof || bedbug_floor;
         }
         [[nodiscard]] auto names() const -> std::vector<std::string>;
     };

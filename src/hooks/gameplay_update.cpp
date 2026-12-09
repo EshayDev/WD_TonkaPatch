@@ -10,6 +10,7 @@
 #include "game/addresses.hpp"
 #include "hooks/online_disconnect.hpp"
 #include "hooks/online_rewards.hpp"
+#include "hooks/pause_music.hpp"
 #include "hooks/ulc_weapons.hpp"
 #include "mem/hook.hpp"
 
@@ -39,6 +40,7 @@ namespace hooks::gameplay_update {
         struct Update {
             static constexpr std::string_view name = "GameplayUpdate";
             void                              operator()(mem::Registers &) const {
+                pause_music::update();
                 const auto now = GetTickCount64();
                 online_disconnect::update(now);
                 ulc_weapons::update(now);

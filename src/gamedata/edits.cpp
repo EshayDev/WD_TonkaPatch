@@ -9,6 +9,8 @@
 #include <limits>
 #include <set>
 
+#include "gamedata/lua_bytecode.hpp"
+
 namespace gamedata {
     namespace {
         const Bytes k_sentinel {0xFF};
@@ -530,11 +532,37 @@ namespace gamedata {
             }
             out[name] = obj.serialize();
         }
+
+        // ---- Bedbug floor (Shev's fix from Living_City) --------------------------
+
+        void build_bedbug_floor(const json::Value &spec, const Reader &read, Replacements &out) {
+            const auto &name  = spec["resource"].str();
+            const auto  stock = read(name);
+            const auto  crc32 = [](const Bytes &data) {
+                return crc(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
+            };
+            if (crc32(stock) != hex32(spec["crc"][0].str())) {
+                throw Error("The Not a Job for Tyrone mission script is not stock; restore the original patch1 files");
+            }
+            auto script = lua::load(stock);
+            std::vector<float> position;
+            for (const auto &v : spec["position"].array()) {
+                position.push_back(static_cast<float>(v.number()));
+            }
+            lua::add_entity_call(lua::export_function(script, spec["function"].str()),
+                                 "SetEntityPosition", spec["entity"].str(), position);
+            auto patched = lua::save(script);
+            if (crc32(patched) != hex32(spec["crc"][1].str())) {
+                throw Error("Unexpected result patching the Not a Job for Tyrone mission script");
+            }
+            out[name] = std::move(patched);
+        }
+
     } // namespace
 
     auto Features::names() const -> std::vector<std::string> {
         std::vector<std::string> out;
-        const std::array<std::pair<bool, const char *>, 11> all {{{towers, "towers"},
+        const std::array<std::pair<bool, const char *>, 12> all {{{towers, "towers"},
                                                                  {events, "events"},
                                                                  {parked_cars, "parked-cars"},
                                                                  {civilians, "civilians"},
@@ -544,7 +572,8 @@ namespace gamedata {
                                                                  {stealth_walk, "stealth-walk"},
                                                                  {phone_zoom, "phone-zoom"},
                                                                  {puddle_ripples, "puddle-ripples"},
-                                                                 {takedown_dof, "takedown-dof"}}};
+                                                                 {takedown_dof, "takedown-dof"},
+                                                                 {bedbug_floor, "bedbug-floor"}}};
         for (const auto &[on, name] : all) {
             if (on) {
                 out.emplace_back(name);
@@ -588,6 +617,9 @@ namespace gamedata {
         }
         if (features.takedown_dof) {
             build_takedown_dof(tuning["takedown_dof"], read, out);
+        }
+        if (features.bedbug_floor) {
+            build_bedbug_floor(tuning["bedbug_floor"], read, out);
         }
     }
 } // namespace gamedata
