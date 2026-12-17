@@ -32,6 +32,10 @@ namespace gamedata {
     auto from_hex(std::string_view hex) -> Bytes;
     auto text(std::string_view value) -> Bytes; // with the terminating NUL
 
+    // Return an empty buffer when no stock DLC duplicates need replacing.
+    auto sync_entities(const Bytes &stock, const Bytes &mod, const Bytes &dlc,
+                       std::size_t &changed) -> Bytes;
+
     // Fields keep file order: serialization must reproduce it exactly.
     struct Node {
         std::uint32_t                                 name = 0;

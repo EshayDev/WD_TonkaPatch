@@ -6,7 +6,6 @@
 #include "hooks/background_play.hpp"
 #include "hooks/coat_physics.hpp"
 #include "hooks/dlaa.hpp"
-#include "hooks/driving_profiler.hpp"
 #include "hooks/early_status.hpp"
 #include "hooks/flip_model.hpp"
 #include "hooks/frame_generation.hpp"
@@ -20,13 +19,10 @@
 #include "hooks/job_threads.hpp"
 #include "hooks/network_adapter.hpp"
 #include "hooks/online_disconnect.hpp"
-#include "hooks/online_rewards.hpp"
 #include "hooks/pause_music.hpp"
 #include "hooks/rain_streaks.hpp"
-#include "hooks/revered_vigilante.hpp"
 #include "hooks/sprint_strafe.hpp"
 #include "hooks/texture_streaming.hpp"
-#include "hooks/ulc_weapons.hpp"
 #include "hooks/ultrawide.hpp"
 #include "registry/registry.hpp"
 
@@ -49,10 +45,6 @@ namespace hooks {
                                game::AutomaticFireRateHook,
                                game::OnlineDisconnectHook,
                                game::NetworkAdapterHook,
-                               game::UlcWeaponsHook,
-                               game::OnlineRewardsHook,
-                               game::DrivingProfilerHook,
-                               game::ReveredVigilanteHook,
                                game::MouseInputHook,
                                game::DisableAimAssistHook,
                                game::HardwareCursorHook,

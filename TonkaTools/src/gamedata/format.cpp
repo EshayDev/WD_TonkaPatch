@@ -28,11 +28,28 @@ namespace gamedata {
             Reader(std::span<const std::uint8_t> data, std::uint16_t format)
                 : data_(data), format_(format) {}
 
-            auto node() -> Node {
+            auto indexed(std::size_t offset) -> Node {
+                pos_ = offset;
+                indexed_ = true;
+                return node();
+            }
+
+            auto node(unsigned depth = 0, std::vector<std::size_t> *starts = nullptr) -> Node {
+                if (depth > 128) throw Error("Entity nesting too deep");
                 const auto start         = pos_;
+                if (depth == 2 && starts) starts->push_back(start);
                 const auto [count, ref] = descriptor();
                 if (ref) {
                     if (format_ == k_v5) {
+                        // An indexed subtree may refer to data before its own start.
+                        if (indexed_) {
+                            if (!count || count > start - 16) throw Error("Bad entity reference");
+                            const auto saved = pos_;
+                            pos_ = start - count;
+                            auto copy = node(depth + 1);
+                            pos_ = saved;
+                            return copy;
+                        }
                         const auto it = offsets_.find(start - count);
                         if (it == offsets_.end()) {
                             throw Error("Invalid object reference");
@@ -44,8 +61,10 @@ namespace gamedata {
                 Node result;
                 result.name       = take_u32();
                 const auto index  = refs_.size();
-                offsets_[start]   = index;
-                refs_.emplace_back();
+                if (!indexed_) {
+                    offsets_[start] = index;
+                    refs_.emplace_back();
+                }
                 if (format_ == k_v3) {
                     const auto [fields, fields_ref] = descriptor();
                     if (fields_ref) {
@@ -63,6 +82,7 @@ namespace gamedata {
                     auto [fields, fields_ref] = descriptor();
                     const auto saved          = pos_;
                     if (fields_ref) {
+                        if (fields > begin - 16) throw Error("Bad property list reference");
                         pos_                      = begin - fields;
                         const auto [real, nested] = descriptor();
                         if (nested) {
@@ -70,6 +90,7 @@ namespace gamedata {
                         }
                         fields = real;
                     }
+                    if (fields > size) throw Error("Invalid property count");
                     std::vector<std::uint32_t> keys(fields);
                     for (auto &key : keys) {
                         key = take_u32();
@@ -84,11 +105,12 @@ namespace gamedata {
                         throw Error("Property-block length mismatch");
                     }
                 }
+                if (count > (data_.size()-pos_)/4) throw Error("Invalid child count");
                 result.children.reserve(count);
                 for (std::size_t i = 0; i < count; ++i) {
-                    result.children.push_back(node());
+                    result.children.push_back(node(depth+1, starts));
                 }
-                refs_[index] = result;
+                if (!indexed_) refs_[index] = result;
                 return result;
             }
 
@@ -120,7 +142,7 @@ namespace gamedata {
                 }
                 return {value, code == 254};
             }
-            auto value() -> Bytes {
+            auto value(unsigned depth = 0) -> Bytes {
                 const auto start         = pos_;
                 const auto [size, ref] = descriptor();
                 if (!ref) {
@@ -128,11 +150,11 @@ namespace gamedata {
                     return {bytes.begin(), bytes.end()};
                 }
                 const auto saved = pos_;
-                if (size > start || start - size < 16) {
+                if (!size || depth > 128 || size > start || start - size < 16) {
                     throw Error("Invalid property reference");
                 }
                 pos_        = start - size;
-                auto result = value();
+                auto result = value(depth+1);
                 pos_        = saved;
                 return result;
             }
@@ -140,6 +162,7 @@ namespace gamedata {
             std::span<const std::uint8_t>         data_;
             std::uint16_t                         format_;
             std::size_t                           pos_ = 16;
+            bool                                  indexed_ = false;
             std::vector<Node>                     refs_;
             std::map<std::size_t, std::size_t>    offsets_;
         };
@@ -161,7 +184,8 @@ namespace gamedata {
         }
 
         void emit(Bytes &out, const Node &node, std::uint16_t format, std::size_t &objects,
-                  std::size_t &values) {
+                  std::size_t &values, std::vector<std::size_t> *starts = nullptr, unsigned depth = 0) {
+            if (depth == 2 && starts) starts->push_back(out.size());
             ++objects;
             values += node.fields.size();
             descriptor(out, node.children.size(), format);
@@ -191,7 +215,7 @@ namespace gamedata {
                 append(out, attrs);
             }
             for (const auto &child : node.children) {
-                emit(out, child, format, objects, values);
+                emit(out, child, format, objects, values, starts, depth+1);
             }
         }
     } // namespace
@@ -375,6 +399,82 @@ namespace gamedata {
                                        [](auto b) { return b == 0; }))) {
             throw Error("Unconsumed binary object bytes");
         }
+    }
+
+    auto sync_entities(const Bytes &stock, const Bytes &mod, const Bytes &dlc,
+                       std::size_t &changed) -> Bytes {
+        // The runtime index stores UID, nbCF-relative offset and two 16-bit
+        // subtree counts. Only decode the requested IDs in the large city files.
+        struct Library {
+            std::span<const std::uint8_t> body;
+            std::map<std::uint32_t, std::size_t> offsets;
+            explicit Library(const Bytes &bytes) {
+                const auto end = u32(bytes,0);
+                if (end < 24 || end + 12ULL*u32(bytes,4) != bytes.size() ||
+                    u32(bytes,8) != 0x4643626e || (u32(bytes,12)&0xffff) != k_v5)
+                    throw Error("Invalid entity library");
+                body = std::span(bytes).subspan(8,end-8);
+                for (std::size_t i=end; i<bytes.size(); i+=12) {
+                    const auto at = u32(bytes,i+4);
+                    if (at<16 || at>=body.size() || !offsets.emplace(u32(bytes,i),at).second)
+                        throw Error("Invalid entity index");
+                }
+            }
+            auto get(std::uint32_t uid) const { return Reader(body,k_v5).indexed(offsets.at(uid)); }
+        };
+        changed = 0;
+        const Library base(stock), winner(mod), original(dlc);
+        Reader reader(original.body,k_v5);
+        std::vector<std::size_t> starts;
+        auto root = reader.node(0,&starts);
+        if (starts.size()!=original.offsets.size() || reader.position()+7<original.body.size())
+            throw Error("Unexpected DLC entity layout");
+        std::map<std::size_t,std::uint32_t> ids;
+        for (auto [uid,at]:original.offsets) ids.emplace(at,uid);
+        std::vector<std::uint32_t> order;
+        for (auto &group:root.children) for (auto &entity:group.children) {
+            const auto uid = ids.at(starts.at(order.size()));
+            order.push_back(uid);
+            if (!base.offsets.contains(uid) || !winner.offsets.contains(uid) || !(entity==base.get(uid))) continue;
+            auto replacement = winner.get(uid);
+            if (replacement==entity) continue;
+            if (replacement.name!=entity.name || replacement.children.empty() || entity.children.empty() ||
+                replacement.children.front().string("hidName")!=entity.children.front().string("hidName"))
+                throw Error("Mismatched entity identity");
+            entity = std::move(replacement);
+            ++changed;
+        }
+        if (!changed) return {};
+        Bytes body(original.body.begin(),original.body.begin()+16);
+        starts.clear();
+        std::size_t objects=0, values=0;
+        emit(body,root,k_v5,objects,values,&starts);
+        put_u32(body,8,static_cast<std::uint32_t>(objects));
+        put_u32(body,12,static_cast<std::uint32_t>(objects-1));
+        if (!(BinaryObject(body).root==root)) throw Error("DLC round trip failed");
+        body.resize((body.size()+7)&~std::size_t{7},0);
+        Bytes result = le32(static_cast<std::uint32_t>(body.size()+8));
+        append(result,le32(static_cast<std::uint32_t>(order.size())));
+        append(result,body);
+        const auto count = [](auto &self, const Node &n) -> std::size_t {
+            std::size_t total=1;
+            for (const auto &child:n.children) total+=self(self,child);
+            return total;
+        };
+        std::map<std::uint32_t,std::pair<std::size_t,std::size_t>> index;
+        std::size_t i=0;
+        for (const auto &group:root.children) for (const auto &entity:group.children) {
+            index.emplace(order.at(i),std::pair{starts.at(i),count(count,entity)});
+            ++i;
+        }
+        for (const auto &[uid,entry]:index) {
+            const auto [offset,n]=entry;
+            if (n>65535) throw Error("DLC entity too large");
+            append(result,le32(uid));
+            append(result,le32(static_cast<std::uint32_t>(offset)));
+            append(result,le32(static_cast<std::uint32_t>(n | ((n-1)<<16))));
+        }
+        return result;
     }
 
     auto BinaryObject::serialize() const -> Bytes {

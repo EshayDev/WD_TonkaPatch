@@ -72,35 +72,15 @@ namespace game {
         // rbx = ripples, xmm0 = frame time, dil (r13b on Asia) = animated ripples enabled.
         std::optional<std::uintptr_t> rain_ripple_time;
         std::optional<std::uintptr_t> fire_interval_gate, shot_completed, held_fire_call;
-        // CDriverGame update entry; game-thread hotkey and progression work.
+        // CDriverGame update entry for online disconnect and pause music.
         std::optional<std::uintptr_t> gameplay_update;
         // UDP receive completion, before loading the completed byte count.
         std::optional<std::uintptr_t> udp_receive_complete;
         // CPortalAvailabilityService's reasons check (SHEV RVA 1F4EE50), the
         // invasion victim check (22DB20) and the phone message popup (E68AD0).
         std::optional<std::uintptr_t> portal_availability, invasion_victim, phone_message;
-        // Reward list execution: edx = event type, r8 = list (SHEV RVA 1425260).
-        std::optional<std::uintptr_t> reward_list_event;
-        // GetLocalPlayer reference helper's call to the context getter; native
-        // entity-ID/string access-ID implementations used by the Lua bindings.
-        std::optional<std::uintptr_t> local_player_context_call, add_access_id, has_access_id;
-        // Optional offline online rewards: RIP-relative singleton loads, native
-        // reward/achievement paths, and the six-perk eligibility branch only.
-        std::optional<std::uintptr_t> reward_session_state, reward_is_multiplayer;
-        std::optional<std::uintptr_t> reward_player_progression, notoriety_perks_refresh;
-        std::optional<std::uintptr_t> notoriety_perk_eligibility, execute_reward_list;
-        std::optional<std::uintptr_t> player_awards_service, award_achievement, tracking_stat;
-        std::optional<std::uintptr_t> reward_node_state, progression_tree_clear;
-        std::optional<std::uintptr_t> notoriety_ui_bar, notoriety_ui_detail;
-        // Native entity-ID inventory/GPS bindings used by optional tower travel.
-        std::optional<std::uintptr_t> entity_reference, inventory_item_count;
-        std::optional<std::uintptr_t> map_point_event, map_marker_popup;
-        // CPDAProfilerApplication initialization, just after storing the
-        // validated SProfilerGlobalSettings pointer (RBX) at +0xD8.
-        std::optional<std::uintptr_t> profiler_settings_loaded;
-        // Central reputation incident handler, after loading the native delta
-        // into ESI; R12 is the SReputationProperties resource.
-        std::optional<std::uintptr_t> reputation_incident_delta;
+        // Session state for Online Disconnect.
+        std::optional<std::uintptr_t> reward_session_state;
         // WatchDogsFix's display/FOV/HUD sites. The camera FOV is adjusted
         // before projection construction; DLAA jitter is applied afterward.
         std::optional<std::uintptr_t> active_resolution, camera_fov, phone_fov;
@@ -147,7 +127,6 @@ namespace game {
         std::string_view                          asia_bytes {};
         std::string_view                          vmpless_bytes {};
         std::ptrdiff_t                            vmpless_offset {};
-        bool                                      follow_call {};
     };
 
     inline constexpr auto scan_entries = std::to_array<ScanEntry>({
@@ -279,128 +258,10 @@ namespace game {
          .bytes =
              "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC B0 01 00 00 48 83 3D ? ? ? ? 00 48 8B 1D ? ? ? ? 0F 29 70 E8 0F 28 F2 41 0F B6 F9 48 8B F2 48 8B E9 75 07 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 41 B0 01 48 8B CB E8 ? ? ? ? 48 8B D8 48 85 C0 0F 84 ? ? ? ? 48 8B 8C 24 E0 01 00 00 0F 28 DE 4C 8B C6 48 89 4C 24 28 48 8D 4C 24 40 48 8B D5 40 88 7C 24 20 E8 ? ? ? ? 4C 8B 1B 48 8D 54 24 40 48 8B CB 41 FF 93 E0",
          .vmpless_bytes = "44 88 4C 24 20 F3 0F 11 54 24 18 48 89 54 24 10 48 89 4C 24 08 48 81 EC 38 02 00 00 48 8B 05 ? ? ? ? 48 89 84 24 A8 01 00 00 B2 01 48 8B 8C 24 A8 01 00 00 E8 ? ? ? ? 48 89 44 24 30 48 83 7C 24 30 00 0F 84 9E 00 00 00 48 8B 84 24 60 02 00 00 48 89 44 24 28 0F B6 84 24 58 02 00 00 88 44 24 20 F3 0F 10 9C 24 50 02 00 00 4C 8B 84 24 48 02 00 00 48 8B 94 24 40 02 00 00 48 8D 4C 24 40 E8 ? ? ? ? 48 8B 44 24 30 48 8B 00 48 8D 54 24 40 48 8B 4C 24 30 FF 90 E0"},
-        {.name   = "REWARD_LIST_EVENT",
-         .field  = &Addresses::reward_list_event,
-         .offset = 0x6D,
-         .bytes  = "48 89 4C 24 08 53 48 83 EC 30 48 8B CA E8 ? ? ? ? 48 8B D8 48 85 C0 74 58",
-         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC 88 00 00 00 48 8B 8C 24 98 00 00 00 E8 ? ? ? ? 48 89 44 24 48",
-         .vmpless_offset = 0xAD,
-         .follow_call    = true},
-        {.name   = "LOCAL_PLAYER_CONTEXT_CALL",
-         .field  = &Addresses::local_player_context_call,
-         .offset = 9,
-         .bytes =
-             "40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 85 C0 74 06 48 8B 48 28 EB 04 48 83 C9 FF E8 ? ? ? ? 48 89 03 FF 40 18 48 8B C3"},
-        {.name  = "ADD_ACCESS_ID",
-         .field = &Addresses::add_access_id,
-         .bytes =
-             "40 53 48 83 EC 20 48 89 6C 24 30 48 89 7C 24 40 48 8B EA E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 7B",
-         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC A8 00 00 00 48 8B 8C 24 B0 00 00 00 E8 ? ? ? ? 48 89 44 24 48 48 8B 44 24 48 48 89 44 24 20 48 8B 44 24 20 48 89 44 24 40 48 8B 44 24 40 8B 40 18 FF C0 48 8B 4C 24 40 89 41 18 48 8B 44 24 20 48 89 44 24 50 48 8B 44 24 50 48 8B 40 08 48 89 44 24 58 48 83 7C 24 58 00 74 0D C7 84 24 98 00 00 00 01 00 00 00 EB 0B C7 84 24 98 00 00 00 00 00 00 00 0F B6 84 24 98 00 00 00 85 C0 74 6E"},
-        {.name  = "HAS_ACCESS_ID",
-         .field = &Addresses::has_access_id,
-         .bytes =
-             "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 E8 ? ? ? ? 48 8B 78 08 FF 40 18 48 8B D8 48 85 FF 0F 84 92 00 00 00",
-         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC C8 00 00 00 48 8B 8C 24 D0 00 00 00 E8 ? ? ? ? 48 89 44 24 50"},
-        // CDriverJoinOrCreateSessionSetupOperation: mode service + native
-        // IsInMultiplayer (includes invasions while the base mode is SP).
         {.name  = "REWARD_SESSION_STATE",
          .field = &Addresses::reward_session_state,
          .bytes = "48 8B 0D ? ? ? ? E8 ? ? ? ? 0F B6 E8 E8 ? ? ? ? 48 39 3D",
          .vmpless_bytes = "48 8B 05 ? ? ? ? 48 89 84 24 E0 08 00 00 48 8B 8C 24 E0 08 00 00 E8 ? ? ? ?"},
-        {.name  = "REWARD_IS_MULTIPLAYER",
-         .field = &Addresses::reward_is_multiplayer,
-         .bytes = "48 83 EC 28 8B 41 2C 83 F8 02 74 ? 83 F8 03 74 ? 83 F8 04"},
-        {.name  = "REWARD_PLAYER_PROGRESSION",
-         .field = &Addresses::reward_player_progression,
-         .bytes = "48 8B 3D ? ? ? ? 41 0F B6 F0 E8 ? ? ? ? 48 8B D8 8B 50 08 48 8B 48 10",
-         .vmpless_bytes = "48 8B 05 ? ? ? ? 48 89 44 24 28 48 8B 4C 24 28 E8 ? ? ? ? 48 8B 8C 24 D0 00 00 00"},
-        {.name  = "NOTORIETY_PERKS_REFRESH",
-         .field = &Addresses::notoriety_perks_refresh,
-         .bytes = "48 8B C4 44 88 40 18 88 50 10 55 53 57 41 56 48 8D 68 A1 48 81 EC 98 00 00 00",
-         .vmpless_bytes = "44 88 44 24 18 88 54 24 10 48 89 4C 24 08 48 81 EC D8 00 00 00 48 8B 8C 24 E0 00 00 00"},
-        // After CMP, before JB: do not overwrite the real score in R13D.
-        {.name   = "NOTORIETY_PERK_ELIGIBILITY",
-         .field  = &Addresses::notoriety_perk_eligibility,
-         .offset = 4,
-         .bytes  = "44 3B 6B 08 0F 82 ? ? ? ? 8B 53 0C 3B 15 ? ? ? ? 74 ? 48 8B 0D",
-         .vmpless_bytes = "48 8B 44 24 30 8B 40 08 89 44 24 40 8B 44 24 40 39 84 24 58 01 00 00 72 1C 48 8B 4C 24 30",
-         .vmpless_offset = 23},
-        {.name  = "EXECUTE_REWARD_LIST",
-         .field = &Addresses::execute_reward_list,
-         .bytes = "48 89 4C 24 08 53 48 83 EC 30 48 8B CA E8 ? ? ? ? 48 8B D8 48 85 C0 74 58",
-         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC 88 00 00 00 48 8B 8C 24 98 00 00 00 E8 ? ? ? ? 48 89 44 24 48"},
-        {.name  = "PLAYER_AWARDS_SERVICE",
-         .field = &Addresses::player_awards_service,
-         .offset = 4,
-         .bytes = "84 C0 74 0F 48 8B 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? 48 83 C4 20 5B F3 C3",
-         .vmpless_bytes = "0F B6 C0 85 C0 74 11 48 8B 54 24 30 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 83 C4 28",
-         .vmpless_offset = 12},
-        // Follow the native awards loop's call; the callee has no common prologue on Asia.
-        {.name  = "AWARD_ACHIEVEMENT",
-         .field = &Addresses::award_achievement,
-         .offset = 14,
-         .bytes = "48 8B 55 10 48 8B CD 41 B6 01 4A 8B 14 22 E8 ? ? ? ? 41 FF C5 49 83 C4 08",
-         .vmpless_bytes = "C6 44 24 20 01 8B 44 24 24 48 8B 4C 24 40 48 8B 49 10 48 8B 14 C1 48 8B 4C 24 40 E8 ? ? ? ?",
-         .vmpless_offset = 27,
-         .follow_call = true},
-        {.name  = "TRACKING_STAT",
-         .field = &Addresses::tracking_stat,
-         .bytes =
-             "48 89 5C 24 10 48 89 6C 24 18 56 48 83 EC 20 48 8B 1D ? ? ? ? 49 8B E9 49 8B F0 48 85 DB"},
-        // UI-only state calculation, node teardown and notoriety presentation.
-        {.name  = "REWARD_NODE_STATE",
-         .field = &Addresses::reward_node_state,
-         .bytes = "48 8B 06 8B D7 48 8B CE 48 8B 74 24 38 48 83 C4 20 5F 48 FF A0 C0 00 00 00",
-         .vmpless_bytes = "48 8B 84 24 90 00 00 00 48 8B 00 8B 54 24 20 48 8B 8C 24 90 00 00 00 FF 90 C0 00 00 00",
-         .vmpless_offset = 23},
-        {.name  = "PROGRESSION_TREE_CLEAR",
-         .field = &Addresses::progression_tree_clear,
-         .bytes =
-             "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 54 48 83 EC 50 33 ED 48 8B D9",
-         .vmpless_bytes = "48 89 4C 24 08 48 81 EC F8 00 00 00 C7 44 24 20 00 00 00 00 EB 0A 8B 44 24 20 FF C0 89 44 24 20 48 8B 84 24 00 01 00 00"},
-        {.name  = "NOTORIETY_UI_BAR",
-         .field = &Addresses::notoriety_ui_bar,
-         .bytes = "E8 ? ? ? ? 45 33 ED 33 C0 41 8B CD",
-         .asia_bytes = "E8 ? ? ? ? 45 33 E4 48 8D 54 24 20 48 8B CD C7 86 98 04 00 00 FF FF FF FF",
-         .vmpless_bytes = "48 8B 8C 24 D0 00 00 00 48 81 C1 A0 01 00 00 8B D0 E8 ? ? ? ? 48 8B 84 24 D0 00 00 00",
-         .vmpless_offset = 17},
-        {.name  = "NOTORIETY_UI_DETAIL",
-         .field = &Addresses::notoriety_ui_detail,
-         .bytes = "2B D8 85 DB 7F ? 48 8D 15 ? ? ? ? 48 8D 4D",
-         .vmpless_bytes = "8B 44 24 68 8B 4C 24 50 2B C8 8B C1 89 44 24 54 83 7C 24 54 00 7F 16 48 8D 15 ? ? ? ?",
-         .vmpless_offset = 8},
-        {.name  = "ENTITY_REFERENCE",
-         .field = &Addresses::entity_reference,
-         .bytes =
-             "48 89 4C 24 08 48 83 EC 28 48 8B 05 ? ? ? ? 48 85 C0 75 11 E8 ? ? ? ? 48 8B 4C 24 30 48 8B 05 ? ? ? ? 48 8B D1 48 8B C8"},
-        {.name  = "INVENTORY_ITEM_COUNT",
-         .field = &Addresses::inventory_item_count,
-         .bytes =
-             "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B CA E8 ? ? ? ? 48 8B F0 48 85 C0 0F 84 ? ? ? ? 48 8B 4C 24 30 E8 ? ? ? ? 48 8B D8 48 8B 78 08 FF 40 18 48 85 FF 74 ? 48 83 3D ? ? ? ? 00 75 ? 33 C9 E8 ? ? ? ? 48 8D 15 ? ? ? ? 48 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 56 08 48 8B C8 E8 ? ? ? ? FF 4B 18 8B F8",
-         .vmpless_bytes = "48 89 54 24 10 48 89 4C 24 08 48 81 EC A8 00 00 00 48 8B 8C 24 B8 00 00 00 E8 ? ? ? ? 48 89 44 24 20 48 83 7C 24 20 00 0F 84 ? ? ? ? 48 8B 8C 24 B0 00 00 00 E8 ? ? ? ? 48 89 44 24 48 48 8B 44 24 48 48 89 44 24 28 48 8B 44 24 28 48 89 44 24 40 48 8B 44 24 40 8B 40 18 FF C0 48 8B 4C 24 40 89 41 18 48 8B 44 24 28 48 89 44 24 50 48 8B 44 24 50 48 8B 40 08 48 89 44 24 58 48 83 7C 24 58 00 74 0D C7 84 24 98 00 00 00 01 00 00 00 EB 0B C7 84 24 98 00 00 00 00 00 00 00 0F B6 84 24 98 00 00 00 85 C0 74 5D"},
-        {.name  = "MAP_POINT_EVENT",
-         .field = &Addresses::map_point_event,
-         .bytes =
-             "48 89 4C 24 08 55 53 56 57 48 8D 6C 24 ? 48 81 EC A8 00 00 00 84 D2 0F 84 ? ? ? ? 48 8D 15",
-         .vmpless_bytes = "88 54 24 10 48 89 4C 24 08 48 81 EC 18 01 00 00 0F B6 84 24 28 01 00 00 85 C0 0F 84 ? ? ? ? 48 8D 15 ? ? ? ?"},
-        {.name  = "MAP_MARKER_POPUP",
-         .field = &Addresses::map_marker_popup,
-         .bytes =
-             "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 57 48 8B EC 48 81 EC 80 00 00 00 48 8D 15",
-         .vmpless_bytes = "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 48 81 EC D8 00 00 00 48 8D 15 ? ? ? ? 48 8D 4C 24 70 E8 ? ? ? ? 48 8D 54 24 70 48 8D 4C 24 20 E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 89 44 24 20 48 8B 84 24 E8 00 00 00 48 89 44 24 58 48 8B 84 24 F0 00 00 00 48 89 44 24 60 48 83 7C 24 70 00"},
-        {.name   = "REPUTATION_INCIDENT_DELTA",
-         .field  = &Addresses::reputation_incident_delta,
-         .offset = 5,
-         .bytes =
-             "41 8B 74 24 28 41 8B 1E 41 83 CD FF 48 85 C9 74 ? E8 ? ? ? ? 84 C0 74 ? 85 F6 79",
-         .vmpless_bytes = "48 8B 84 24 70 03 00 00 8B 40 28 89 44 24 30 48 8B 44 24 28 8B 00 89 44 24 50",
-         .vmpless_offset = 11},
-        {.name   = "PROFILER_SETTINGS_LOADED",
-         .field  = &Addresses::profiler_settings_loaded,
-         .offset = 7,
-         .bytes  = "48 89 9E D8 00 00 00 48 8B 0D ? ? ? ? 48 89 55 07 89 7D EF 48 8B 45 EF",
-         .vmpless_bytes = "48 8B 8C 24 F0 01 00 00 48 89 81 D8 00 00 00 48 8D 05 ? ? ? ? 48 89 44 24 58",
-         .vmpless_offset = 15},
         {.name  = "ACTIVE_RESOLUTION",
          .field = &Addresses::active_resolution,
          .bytes =

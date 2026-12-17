@@ -23,7 +23,7 @@ _deps
 build/
 out/
 
-# Local research and notes (the public README is the only Markdown file).
+# Local research and notes (except the two project READMEs).
 .local/
 re/
 notes/
@@ -31,6 +31,7 @@ notes/
 *.markdown
 *.mdx
 !/README.md
+!/TonkaTools/README.md
 
 # IDA databases and working files.
 *.idb*

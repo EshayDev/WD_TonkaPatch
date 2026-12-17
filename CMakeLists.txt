@@ -32,26 +32,13 @@ include(cmake/deps/streamline.cmake)
 
 set(GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
 configure_file(src/resources/plugin_info.hpp.in "${GENERATED_DIR}/plugin_info.hpp" @ONLY)
-set(ADDON_NAME "${PROJECT_NAME}_GameData")
-foreach(PLUGIN_NAME IN ITEMS ${PROJECT_NAME} ${ADDON_NAME})
-    configure_file(src/resources/version.rc.in "${GENERATED_DIR}/${PLUGIN_NAME}.rc" @ONLY)
-endforeach()
-configure_file(src/resources/data.rc.in "${GENERATED_DIR}/data.rc" @ONLY)
+set(PLUGIN_NAME "${PROJECT_NAME}")
+configure_file(src/resources/version.rc.in "${GENERATED_DIR}/${PLUGIN_NAME}.rc" @ONLY)
 
 # ---- Plugin -----------------------------------------------------------------
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
-file(GLOB GAMEDATA_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/gamedata/*.cpp")
-list(FILTER SOURCES EXCLUDE REGEX "/(addon/|gamedata/|early/game_data[.]cpp$|hooks/tower_fast_travel[.]cpp$)")
 add_library(${PROJECT_NAME} SHARED ${SOURCES} "${GENERATED_DIR}/${PROJECT_NAME}.rc")
-add_library(${ADDON_NAME} SHARED ${GAMEDATA_SOURCES}
-    src/addon/main.cpp src/early/game_data.cpp src/hooks/tower_fast_travel.cpp
-    src/dll_entry.cpp src/logger.cpp src/win32/pe.cpp src/config/file_watcher.cpp
-    src/hooks/disconnect_hotkey_parser.cpp "${GENERATED_DIR}/${ADDON_NAME}.rc" "${GENERATED_DIR}/data.rc")
-# The embedded specs are compiled into data.rc; rebuild it when they change.
-set_property(SOURCE "${GENERATED_DIR}/data.rc" APPEND PROPERTY OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/data/tower_fast_travel.json"
-    "${CMAKE_SOURCE_DIR}/data/world_tuning.json")
 
 function(configure_plugin target)
     set_target_properties(${target} PROPERTIES
@@ -92,7 +79,6 @@ function(configure_plugin target)
 endfunction()
 
 configure_plugin(${PROJECT_NAME})
-configure_plugin(${ADDON_NAME})
 target_link_libraries(${PROJECT_NAME} PRIVATE
     safetyhook
     HookingPatterns
@@ -107,7 +93,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     gdi32
     ws2_32
 )
-target_link_libraries(${ADDON_NAME} PRIVATE safetyhook mINI spdlog::spdlog_header_only cabinet)
 
 # ---- Ship the INI and the DLSS runtime beside the ASI -------------------------
 
@@ -124,22 +109,3 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         "${DLSS_RUNTIME_DLL}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/nvngx_dlss.dll"
 )
-
-add_custom_command(TARGET ${ADDON_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_SOURCE_DIR}/${ADDON_NAME}.ini"
-        "${CMAKE_SOURCE_DIR}/${ADDON_NAME}_DEBUG.ini"
-        "$<TARGET_FILE_DIR:${ADDON_NAME}>"
-)
-
-# ---- Dev check: the game-data edits without the game -------------------------
-
-option(TONKAPATCH_DATA_CHECK "Build the data-check dev tool" OFF)
-if(TONKAPATCH_DATA_CHECK)
-    add_executable(data-check tools/data-check/main.cpp ${GAMEDATA_SOURCES})
-    set_target_properties(data-check PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
-    target_include_directories(data-check PRIVATE src)
-    target_compile_definitions(data-check PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
-        TONKAPATCH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-    target_link_libraries(data-check PRIVATE cabinet)
-endif()

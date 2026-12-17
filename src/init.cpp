@@ -1,7 +1,6 @@
 #include "init.hpp"
 
 #include <cctype>
-#include <cstring>
 
 #include <exception>
 #include <filesystem>
@@ -24,7 +23,6 @@
 #include "early/early.hpp"
 #include "game/addresses.hpp"
 #include "hooks/hooks.hpp"
-#include "hooks/gameplay_update.hpp"
 #include "mem/signatures.hpp"
 #include "mem/trampoline_pool.hpp"
 #include "plugin_info.hpp"
@@ -149,12 +147,6 @@ namespace init {
                 }
                 auto result = patterns::find_unique(entry.name, bytes, offset);
                 if (result) {
-                    if (entry.follow_call) {
-                        std::int32_t displacement;
-                        std::memcpy(&displacement, reinterpret_cast<const void *>(*result + 1),
-                                    sizeof(displacement));
-                        *result = *result + 5 + displacement;
-                    }
                     addrs.*(entry.field) = *result;
                     log::get()->trace("Pattern {}: 0x{:X}", entry.name, *result);
                 } else {
@@ -215,7 +207,6 @@ namespace init {
                 log::get()->critical("install_all failed: unknown exception");
                 return;
             }
-            hooks::gameplay_update::core_ready(addrs);
             log::get()->info("Hook registry initialized");
             diagnostics::crash_journal::write_init_complete();
 
