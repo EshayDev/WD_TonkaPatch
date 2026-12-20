@@ -1,11 +1,12 @@
 include_guard(GLOBAL)
 
-# FSR 3 frame generation uses the C API loader and AMD's signed DX12 DLL.
+# FSR 3 upscaling and frame generation share AMD's signed DX12 DLL.
 # Fetch only those files, not the samples, shader toolchain or Vulkan backend.
 set(FFX_TAG "v1.1.4")
 set(FFX_URL "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/${FFX_TAG}")
 set(FFX_DIR "${CMAKE_BINARY_DIR}/_deps/fidelityfx-${FFX_TAG}")
 set(FFX_FILES
+    "ffx-api/include/ffx_api/ffx_upscale.h|1155bcdcea9c10e6a95507bc9422ca062a853ac84250f0b09a637a66836b3ac1"
     "ffx-api/include/ffx_api/ffx_api.h|408b4203545e8299ed188fbb1d9ddfe0932b73ea6e8b14fe10edcf1f45771561"
     "ffx-api/include/ffx_api/ffx_api_loader.h|7be51b7bf1e640b84c0c7f22a9db50a6816debce3755b51224e56c89501659c3"
     "ffx-api/include/ffx_api/ffx_api_types.h|dee2782813d22047c068e0fb27d1347324f8ce79d280a4672848b3b294cb12fe"

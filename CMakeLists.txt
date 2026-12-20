@@ -41,6 +41,7 @@ configure_file(src/resources/version.rc.in "${GENERATED_DIR}/${PLUGIN_NAME}.rc" 
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 add_library(${PROJECT_NAME} SHARED ${SOURCES} "${GENERATED_DIR}/${PROJECT_NAME}.rc")
+include(cmake/deps/xess.cmake)
 
 function(configure_plugin target)
     set_target_properties(${target} PROPERTIES
@@ -115,12 +116,4 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${FFX_RUNTIME_DLL}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/amd_fidelityfx_dx12.dll"
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_SOURCE_DIR}/licenses/AMD-FidelityFX-SDK.txt"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses/AMD-FidelityFX-SDK.txt"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_SOURCE_DIR}/licenses/AMD-AntiLag2-SDK.txt"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses/AMD-AntiLag2-SDK.txt"
 )

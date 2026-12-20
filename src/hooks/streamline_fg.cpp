@@ -8,11 +8,13 @@
 #include <cmath>
 #include <d3d12.h>
 #include <mutex>
+#include <shared_mutex>
 #include <span>
 #include <string>
 #include <string_view>
 
 #include <Windows.h>
+#include <wrl/client.h>
 
 #include <sl.h>
 #include <sl_dlss_g.h>
@@ -31,7 +33,7 @@ namespace streamline_fg {
 
         struct Api {
             PFun_slInit                *init                 = nullptr;
-            PFun_slShutdown            *shutdown             = nullptr;
+            PFun_slFreeResources       *free_resources       = nullptr;
             PFun_slIsFeatureSupported  *is_feature_supported = nullptr;
             PFun_slGetFeatureFunction  *get_feature_function = nullptr;
             PFun_slGetNewFrameToken    *get_new_frame_token  = nullptr;
@@ -45,8 +47,12 @@ namespace streamline_fg {
             HMODULE         module   = nullptr;
             Api             api;
             bool            started  = false;
-            std::span<const sl::Feature> features;
+            Microsoft::WRL::ComPtr<ID3D12Device> device;
+            std::shared_mutex callbacks;
+            bool            reflex_only = false;
+            bool            retained = false;
             std::atomic<bool> attached {false};
+            std::atomic<bool> reflex_enabled {false};
             bool            on       = false; // DLSSGMode::eOn set
             bool            had_inputs = false; // last frame, for history resets
             bool            reported = false;
@@ -172,6 +178,7 @@ namespace streamline_fg {
                 return;
             }
             s.on = on;
+            s.retained |= on;
             g_generating.store(on);
             log::get()->info("Streamline: DLSS Frame Generation {}", on ? "on" : "off");
         }
@@ -357,14 +364,20 @@ namespace streamline_fg {
 
     auto start(bool reflex_only) -> bool {
         auto &s = state();
-        if (s.started) {
-            return reflex_only == (s.features.size() < kFeatures.size());
+        if (s.attached) {
+            return s.reflex_only == reflex_only;
         }
-        // FSR owns its swap chain. Only load the latency features in this mode.
-        s.features = std::span(kFeatures).subspan(reflex_only ? 1 : 0);
+        s.reflex_only = reflex_only;
+        if (s.started) {
+            return true;
+        }
+        // Header helpers cache plugin function pointers. Keep one SL session
+        // even if FSR goes first. Only DLSS-G gets an upgraded factory.
         s.dir                   = folder();
         const std::wstring path = s.dir + L"\\sl.interposer.dll";
-        s.module = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        if (!s.module) {
+            s.module = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        }
         if (s.module == nullptr) {
             log::get()->error("Streamline: could not load {} ({})",
                               narrow(path),
@@ -372,7 +385,8 @@ namespace streamline_fg {
             return false;
         }
         Api &a = s.api;
-        if (!resolve(s.module, "slInit", a.init) || !resolve(s.module, "slShutdown", a.shutdown) ||
+        if (!resolve(s.module, "slInit", a.init) ||
+            !resolve(s.module, "slFreeResources", a.free_resources) ||
             !resolve(s.module, "slIsFeatureSupported", a.is_feature_supported) ||
             !resolve(s.module, "slGetFeatureFunction", a.get_feature_function) ||
             !resolve(s.module, "slGetNewFrameToken", a.get_new_frame_token) ||
@@ -391,8 +405,8 @@ namespace streamline_fg {
         pref.logMessageCallback = log_from_streamline;
         pref.pathsToPlugins     = paths;
         pref.numPathsToPlugins  = 1;
-        pref.featuresToLoad     = s.features.data();
-        pref.numFeaturesToLoad  = static_cast<uint32_t>(s.features.size());
+        pref.featuresToLoad     = kFeatures.data();
+        pref.numFeaturesToLoad  = static_cast<uint32_t>(kFeatures.size());
         // Only the plugins in our folder: no downloaded ones.
         pref.flags = sl::PreferenceFlags::eDisableCLStateTracking |
                      sl::PreferenceFlags::eUseManualHooking |
@@ -413,18 +427,26 @@ namespace streamline_fg {
 
     auto attach(ID3D12Device *device) -> bool {
         auto &s = state();
-        if (!s.started) {
+        if (!s.started || !device) {
             return false;
         }
-        if (const sl::Result r = s.api.set_d3d_device(device); r != sl::Result::eOk) {
-            log::get()->error("Streamline: slSetD3DDevice failed ({})", static_cast<int>(r));
+        // D3D12CreateDevice returns the same device per adapter. Keep it alive
+        // between proxy lifetimes rather than rebinding live SL plugins.
+        if (!s.device) {
+            if (const sl::Result r = s.api.set_d3d_device(device); r != sl::Result::eOk) {
+                log::get()->error("Streamline: slSetD3DDevice failed ({})", static_cast<int>(r));
+                return false;
+            }
+            s.device = device;
+        } else if (s.device.Get() != device) {
+            log::get()->error("Streamline: cannot switch D3D12 devices within a session");
             return false;
         }
         LUID            luid = device->GetAdapterLuid();
         sl::AdapterInfo adapter {};
         adapter.deviceLUID            = reinterpret_cast<uint8_t *>(&luid); // NOLINT
         adapter.deviceLUIDSizeInBytes = sizeof(luid);
-        for (const sl::Feature f : s.features) {
+        for (const sl::Feature f : std::span(kFeatures).subspan(s.reflex_only ? 1 : 0)) {
             if (const sl::Result r = s.api.is_feature_supported(f, adapter);
                 r != sl::Result::eOk) {
                 log::get()->warn("Streamline: feature {} not supported ({})",
@@ -440,15 +462,16 @@ namespace streamline_fg {
                               static_cast<int>(r));
             return false;
         }
+        s.reflex_enabled = true;
         s.attached = true;
         log::get()->info("Streamline: Reflex enabled with {} Frame Generation",
-                         s.features.size() == kFeatures.size() ? "DLSS" : "FSR");
+                         s.reflex_only ? "FSR" : "DLSS");
         return true;
     }
 
     auto upgrade(void **factory) -> bool {
         auto &s = state();
-        if (!s.started) {
+        if (!active() || s.reflex_only) {
             return false;
         }
         if (const sl::Result r = s.api.upgrade_interface(factory); r != sl::Result::eOk) {
@@ -459,9 +482,41 @@ namespace streamline_fg {
     }
 
     void detach() {
-        state().attached = false;
+        auto &s = state();
+        if (!s.attached.exchange(false) && !s.reflex_enabled) {
+            return;
+        }
+        // The presenter is drained, but the main thread may still be inside
+        // ReflexSleep. Finish its markers before handing latency control to XeLL.
+        const std::unique_lock lock(s.callbacks);
+        set_mode(s, false);
+        if (s.retained && !s.on) {
+            const auto r = s.api.free_resources(sl::kFeatureDLSS_G, kViewport);
+            if (r != sl::Result::eOk) {
+                log::get()->warn("Streamline: slFreeResources failed ({})", static_cast<int>(r));
+            }
+        }
+        sl::ReflexOptions reflex {};
+        reflex.mode = sl::ReflexMode::eOff;
+        if (const auto r = slReflexSetOptions(reflex); r != sl::Result::eOk) {
+            log::get()->error("Streamline: disabling Reflex failed ({})", static_cast<int>(r));
+        } else {
+            s.reflex_enabled = false;
+        }
+        s.on            = false;
+        s.retained      = false;
+        s.had_inputs    = false;
+        s.reported      = false;
+        s.max_generated = 0;
+        g_generating.store(false);
         g_simulating.store(0);
         g_rendering.store(0);
+        // Preserve monotonically increasing SL frame IDs across switches.
+        tokens().ring = {};
+    }
+
+    auto reflex_disabled() -> bool {
+        return !state().reflex_enabled.load();
     }
 
     auto active() -> bool {
@@ -469,6 +524,7 @@ namespace streamline_fg {
     }
 
     void before_kick() {
+        const std::shared_lock lock(state().callbacks);
         if (!active()) {
             return;
         }
@@ -480,6 +536,7 @@ namespace streamline_fg {
     }
 
     auto after_kick() -> bool {
+        const std::shared_lock lock(state().callbacks);
         if (!active()) {
             return false;
         }
@@ -497,6 +554,7 @@ namespace streamline_fg {
     }
 
     auto take_frame() -> std::uint32_t {
+        const std::shared_lock lock(state().callbacks);
         if (!active()) {
             return 0;
         }
@@ -514,7 +572,7 @@ namespace streamline_fg {
 
     void prepare(std::uint32_t id, const Inputs *inputs, bool generate) {
         auto &s = state();
-        if (!active()) {
+        if (!active() || s.reflex_only) {
             return;
         }
         auto *token  = token_of(id);

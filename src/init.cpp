@@ -257,10 +257,7 @@ namespace init {
             // Old INIs selected DLSS-G with Enabled=true. An explicit Mode wins.
             const auto mode = value("Frame Generation", "Mode",
                                     get_bool("Frame Generation", "Enabled", "false") ? "DLSS" : "Off");
-            if (hooks::detail::ascii_iequal(hooks::detail::trim(mode), "FSR"))
-                flip.frame_generation = early::FrameGeneration::fsr;
-            else if (hooks::detail::ascii_iequal(hooks::detail::trim(mode), "DLSS"))
-                flip.frame_generation = early::FrameGeneration::dlss;
+            flip.frame_generation = hooks::frame_generation_parser {}(mode);
             early::install_flip_model(flip);
         }
         if (get_bool("System Detection", "Enabled", "true")) {

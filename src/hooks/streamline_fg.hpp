@@ -33,10 +33,14 @@ namespace streamline_fg {
         Camera          camera;
     };
 
-    // Loads sl.interposer.dll and starts Streamline. Before D3D12CreateDevice.
+    // Select FSR + Reflex or DLSS-G before D3D12CreateDevice. Reuse one
+    // Streamline session and native device across same-adapter switches.
     auto start(bool reflex_only) -> bool;
+    // Drain the presenter and idle the GPU first. Release the swap chain after.
     void detach();
-    // Hands the device to Streamline and checks DLSS-G, Reflex and PCL run on it.
+    // Check before starting XeLL: a failed Reflex disable is not a safe handoff.
+    auto reflex_disabled() -> bool;
+    // Check Reflex and PCL support, plus DLSS-G only when requested.
     auto attach(ID3D12Device *device) -> bool;
     // Swaps a DXGI factory for Streamline's, whose swap chains generate frames.
     auto upgrade(void **factory) -> bool;

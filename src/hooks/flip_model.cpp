@@ -329,7 +329,7 @@ namespace hooks {
             ChainState           st =
                 modify({d.SwapEffect, d.BufferCount, d.BufferDesc.Format, d.SampleDesc, d.Flags});
             HWND hidden = nullptr;
-            if (g_settings.frame_generation != early::FrameGeneration::off && d.Windowed != FALSE) {
+            if (d.Windowed != FALSE) {
                 hidden = proxy_present::create(dev,
                                                d.OutputWindow,
                                                d.BufferDesc.Width,
@@ -399,8 +399,7 @@ namespace hooks {
             ChainState st = modify({d.SwapEffect, d.BufferCount, d.Format, d.SampleDesc, d.Flags});
             HWND       target = hwnd;
             HWND       hidden = nullptr;
-            if (g_settings.frame_generation != early::FrameGeneration::off &&
-                (fs == nullptr || fs->Windowed != FALSE)) {
+            if (fs == nullptr || fs->Windowed != FALSE) {
                 hidden = proxy_present::create(dev, hwnd, d.Width, d.Height, d.Format, st.tearing);
                 if (hidden != nullptr) {
                     target = hidden;
@@ -551,7 +550,12 @@ namespace hooks {
             }
 
             HRESULT hr = S_OK;
-            if (!proxy_present::present(sc, sync, flags, hr)) {
+            // Recreating the output swap chain during a provider change must
+            // not re-enter the game's factory hooks.
+            ++t_in_create;
+            const bool handled = proxy_present::present(sc, sync, flags, hr);
+            --t_in_create;
+            if (!handled) {
                 hr = call(sync, flags);
             }
 
@@ -986,6 +990,7 @@ namespace early {
         hooks::g_settings             = settings;
         flip_model_state().configured = true;
         flip_model_state().frame_generation = settings.frame_generation;
+        flip_model_state().requested = settings.frame_generation;
         if (HANDLE t = CreateThread(nullptr, 0, &hooks::wait_for_dxgi, nullptr, 0, nullptr)) {
             CloseHandle(t);
         }

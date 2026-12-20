@@ -27,16 +27,18 @@
 
 #include "logger.hpp" // IWYU pragma: keep
 
+#include "hooks/fsr_sr.hpp"
 #include "hooks/hbao_jitter.hpp"
 #include "hooks/hooks.hpp"
 #include "hooks/proxy_present.hpp"
+#include "hooks/xess_sr.hpp"
 #include "mem/hook.hpp"
 #include "mem/inline_hook.hpp"
 #include "win32/pe.hpp"
 
-// Replaces TxaaResolveDX, the TXAA DLL export the game calls from its TXAA
-// pass (Disrupt_b64 sub_7FFBFDE172C0). DLAA runs here; Super Resolution
-// takes depth and motion here and consumes colour at the output scaling draw.
+// Schedule a standalone resolve job or replace TxaaResolveDX when TXAA is
+// selected. Native AA runs here; Super Resolution takes depth and motion
+// here and consumes colour at the output scaling draw.
 //
 //   1. resolve the game's 2x/4x MSAA HDR colour into a single-sample texture,
 //   2. copy the depth TXAA is given into a single-sample R32 texture,
@@ -50,7 +52,7 @@
 // projection, which the resolve reads back from the matrix it is given.
 //
 // The compute state is saved and restored around the work. Any
-// failure disables the override for the rest of the session.
+// failure disables the override until the selection changes.
 
 namespace hooks {
     namespace {
@@ -88,7 +90,51 @@ namespace hooks {
                             NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA};
             }
         }
+        // The watcher publishes one coherent selection. Only the render thread
+        // changes provider resources and g_mode/g_method, under g_mutex.
+        struct Selection {
+            Upscaler method;
+            DlssMode mode;
+            bool operator==(const Selection &) const = default;
+        };
+        std::atomic<Selection>     g_requested {};
+        std::atomic<Selection>     g_applied {};
         Mode                       g_mode = settings(DlssMode::native);
+        Upscaler                   g_method = Upscaler::off;
+        std::array<float, 16>      g_sr_camera {};
+        bool                       g_sr_inverted = false;
+
+        auto d3d12_sr() -> bool {
+            return g_method == Upscaler::fsr || g_method == Upscaler::xess;
+        }
+
+        auto standalone_fg() -> bool {
+            const early::FrameGeneration fg = early::flip_model_state().frame_generation;
+            return fg == early::FrameGeneration::fsr || fg == early::FrameGeneration::xess;
+        }
+
+        auto sr_factor(Selection selection) -> float {
+            const auto [method, mode] = selection;
+            if (method == Upscaler::xess) {
+                switch (mode) {
+                    case DlssMode::ultra_quality_plus:
+                        return 1.3F;
+                    case DlssMode::ultra_quality:
+                        return 1.5F;
+                    case DlssMode::quality:
+                        return 1.7F;
+                    case DlssMode::balanced:
+                        return 2.0F;
+                    case DlssMode::performance:
+                        return 2.3F;
+                    default:
+                        break;
+                }
+            }
+            if (method == Upscaler::fsr && mode == DlssMode::balanced)
+                return 1.7F;
+            return settings(mode).factor;
+        }
         mem::MidHook               g_density_hook;
         std::atomic<std::uint64_t> g_display {};
         std::atomic<bool>          g_scene_active {};
@@ -201,6 +247,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             ComPtr<ID3D11Buffer>        constants;
             NVSDK_NGX_Parameter        *ngx_params = nullptr;
             bool                        ngx_init   = false;
+            bool                        ngx_available = false;
         };
 
         struct SizedObjects {
@@ -270,15 +317,17 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         struct SceneDensity {
             static constexpr std::string_view name = "DlssSceneDensity";
             static void                       operator()(mem::Registers &r) {
-                if (g_failed.load() || !hooks::registry().enabled<Tag>() ||
-                    *reinterpret_cast<const unsigned *>(r.r11 + 3408) != 3)
+                const auto selection = g_requested.load();
+                if (selection.method == Upscaler::off || selection.mode == DlssMode::native ||
+                    g_failed.load() || selection != g_applied.load())
                     return;
+                const float factor = sr_factor(selection);
                 const auto w = *reinterpret_cast<const UINT *>(r.rbp + 0x80);
                 const auto h = *reinterpret_cast<const UINT *>(r.rbp + 0x90);
-                if (w < kMinDlaaSize * g_mode.factor || h < kMinDlaaSize * g_mode.factor)
+                if (w < kMinDlaaSize * factor || h < kMinDlaaSize * factor)
                     return;
                 g_display.store((static_cast<std::uint64_t>(w) << 32) | h);
-                r.xmm0.f32[0] = g_scene_active.load() ? g_mode.factor : 1.0F;
+                r.xmm0.f32[0] = g_scene_active.load() ? factor : 1.0F;
             }
         };
 
@@ -307,6 +356,16 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     return nullptr;
                 }
                 return *reinterpret_cast<ID3D11ShaderResourceView **>(obj + 24);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                return nullptr;
+            }
+        }
+
+        // Unlike the depth handle, frame+32 points at the render target
+        // wrapper. The TXAA executor reads wrapper->texture->srv (+0, +24).
+        auto scene_srv(void *wrapper) -> ID3D11ShaderResourceView * {
+            __try {
+                return read_engine_srv(*static_cast<void **>(wrapper));
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 return nullptr;
             }
@@ -344,9 +403,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             }
         }
 
-        // Fails for the rest of the session: the original TXAA resolve takes over.
+        // Keep the native renderer until the next selection.
         auto fail(std::string_view what) -> bool {
-            log::get()->error("DLAA: {}; falling back to TXAA", what);
+            log::get()->error("Upscaling: {}; reverting to the game's renderer", what);
             g_ngx_failed.store(false);
             g_failed.store(true, std::memory_order_relaxed);
             return false;
@@ -524,11 +583,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         auto jitter_wanted() -> bool {
-            if (g_failed.load(std::memory_order_relaxed) || !hooks::registry().enabled<Tag>() ||
+            const auto selection = g_requested.load();
+            if (selection.method == Upscaler::off || selection != g_applied.load() ||
+                g_failed.load(std::memory_order_relaxed) ||
                 !hooks::registry().config<Tag>().jitter.get()) {
                 return false;
             }
-            // Only while DLAA is actually resolving (TXAA selected, in game).
+            // Only while the chosen upscaler is actually resolving.
             return GetTickCount64() - g_last_resolve_tick.load(std::memory_order_relaxed) < 500;
         }
 
@@ -571,10 +632,8 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     g_jit_index.fetch_add(1, std::memory_order_relaxed);
                 }
                 const auto &cfg = hooks::registry().config<Tag>();
-                const int   minimum =
-                    g_mode.factor == 1
-                        ? 1
-                        : static_cast<int>(std::ceil(8 * g_mode.factor * g_mode.factor));
+                const float factor = sr_factor(g_applied.load());
+                const int minimum = factor == 1 ? 1 : static_cast<int>(std::ceil(8 * factor * factor));
                 const auto phases =
                     static_cast<std::uint32_t>(std::clamp(cfg.jitter_phases.get(), minimum, 256));
                 const std::uint32_t i = (g_jit_index.load(std::memory_order_relaxed) % phases) + 1;
@@ -757,6 +816,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     "DLSS is not available (init result {}), is nvngx_dlss.dll next to the ASI?",
                     ngx_str(static_cast<NVSDK_NGX_Result>(init_result))));
             }
+            g_dev.ngx_available = true;
             log::get()->info("DLAA: NGX ready, DLSS available");
             return true;
         }
@@ -887,6 +947,8 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             if (!g_dev.ngx_init && !init_ngx(g_dev.device.Get())) {
                 return false;
             }
+            if (!g_dev.ngx_available)
+                return fail("DLSS is unavailable on this device");
             if (g_feature.handle != nullptr && g_feature.preset == preset &&
                 g_feature.depth_inverted == depth_inverted) {
                 return true;
@@ -1204,7 +1266,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 e);
         }
 
-        auto evaluate(ID3D11DeviceContext *ctx, float x, float y, bool reset) -> bool {
+        auto evaluate_dlss(ID3D11DeviceContext *ctx, float x, float y, bool reset) -> bool {
             NVSDK_NGX_D3D11_DLSS_Eval_Params ep {};
             ep.Feature.pInColor                 = g_sized.color.Get();
             ep.Feature.pInOutput                = g_sized.out.Get();
@@ -1223,9 +1285,37 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 g_ngx_failed.store(true);
                 return false;
             }
+            return true;
+        }
+
+        auto evaluate(ID3D11DeviceContext *ctx, float x, float y, bool reset) -> bool {
+            if (d3d12_sr()) {
+                const fsr_sr::Inputs inputs {g_sized.color.Get(),
+                                             g_sized.depth.Get(),
+                                             g_sized.mv.Get(),
+                                             g_sized.out.Get(),
+                                             x,
+                                             y,
+                                             reset,
+                                             g_sr_inverted,
+                                             !g_sized.out_srv,
+                                             g_sr_camera.data()};
+                const auto record = g_method == Upscaler::xess ? xess_sr::record : nullptr;
+                if (!fsr_sr::evaluate(ctx, inputs, record)) {
+                    xess_sr::shutdown();
+                    fail("D3D12 super resolution dispatch failed");
+                    g_ngx_failed.store(true);
+                    return false;
+                }
+            } else if (!evaluate_dlss(ctx, x, y, reset)) {
+                return false;
+            }
             const auto frames = g_resolve_count.fetch_add(1, std::memory_order_relaxed) + 1;
             if (g_sized.out_srv && (frames == 300 || frames == 1200)) {
-                log::get()->info("DLSS: {} frames submitted, jitter ({:.4f}, {:.4f})", frames, x, y);
+                log::get()->info("Upscaling: {} frames submitted, jitter ({:.4f}, {:.4f})",
+                                 frames,
+                                 x,
+                                 y);
             }
             g_last_resolve_tick.store(GetTickCount64(), std::memory_order_relaxed);
             return true;
@@ -1327,7 +1417,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             }
             static bool logged = false;
             if (!logged) {
-                log::get()->info("DLSS: native FireUi occlusion mask {}x{}", w, h);
+                log::get()->info("Upscaling: native FireUi occlusion mask {}x{}", w, h);
                 logged = true;
             }
             ID3D11Buffer *native[]  = {buffers[0].Get(), buffers[1].Get()};
@@ -1393,7 +1483,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                                            0);
                 static bool logged = false;
                 if (!logged) {
-                    log::get()->info("DLSS: native FireUi before display transform, {}x{}, RTV {}",
+                    log::get()->info("Upscaling: native FireUi before display transform, {}x{}, RTV {}",
                                      g_sized.target_w,
                                      g_sized.target_h,
                                      int(view.Format));
@@ -1541,13 +1631,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             } else if (!upscale_scene(ctx, source))
                 return false; // HUD hidden
             auto &image = has_ui ? g_sized.composite_srv : g_sized.out_srv;
-            if (has_ui && early::flip_model_state().frame_generation == early::FrameGeneration::fsr)
+            if (has_ui && standalone_fg())
                 capture_output(ctx, target.Get(), g_sized.out_srv.Get(), original);
             ctx->PSSetShaderResources(0, 1, image.GetAddressOf());
             original();
             ctx->PSSetShaderResources(0, 1, source.GetAddressOf());
             if (!g_announced) {
-                log::get()->info("DLSS: active, {}x{} -> {}x{}, input format {}",
+                log::get()->info("Upscaling: active, {}x{} -> {}x{}, input format {}",
                                  g_sized.width,
                                  g_sized.height,
                                  g_sized.target_w,
@@ -1590,7 +1680,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     mem::arm_inline(g_draws[3],
                                     vt[21],
                                     reinterpret_cast<void *>(&draw<3, UINT, UINT, UINT>))) ||
-                   fail("could not hook the DLSS output draw");
+                   fail("could not hook the output scaling draw");
         }
 
         // TXAA's resolve, run with DLAA instead. With inputs_only (DLAA off) it
@@ -1603,8 +1693,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                  const float              *mvp_current,
                  const float              *mvp_prior,
                  bool                      inputs_only) -> bool {
-            if ((!inputs_only && (!dst || !msaa)) || depth == nullptr || mvp_current == nullptr ||
-                mvp_prior == nullptr) {
+            const bool late_colour = !inputs_only && !dst && g_mode.factor > 1;
+            if ((!inputs_only && !late_colour && !msaa) ||
+                depth == nullptr || mvp_current == nullptr || mvp_prior == nullptr) {
                 return false; // not something we can handle; TXAA gets this call
             }
             if (ctx->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
@@ -1618,12 +1709,14 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     return fail("the game switched D3D11 devices");
                 }
                 if (!init_device(device.Get())) {
+                    g_dev = {};
                     return false;
                 }
             }
 
-            // Standalone frame generation only needs the depth dimensions.
-            if (inputs_only)
+            // Standalone SR reads colour later from the post-effect draw, so
+            // it only needs the same depth and motion inputs as FG here.
+            if (inputs_only || late_colour)
                 msaa = depth;
             ComPtr<ID3D11Resource>  msaa_res;
             ComPtr<ID3D11Texture2D> msaa_tex;
@@ -1644,6 +1737,17 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             if (inputs_only) {
                 dst_view.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
                 dst_view.Format = msaa_view.Format = DXGI_FORMAT_UNKNOWN;
+            } else if (late_colour) {
+                dst_view.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+                dst_view.Format = msaa_view.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+            } else if (!dst) {
+                // The standalone render job resolves the single-sample scene in place.
+                if (msaa_desc.SampleDesc.Count != 1 ||
+                    msaa_view.ViewDimension != D3D11_SRV_DIMENSION_TEXTURE2D)
+                    return false;
+                dst_tex                = msaa_tex;
+                dst_view.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+                dst_view.Format        = msaa_view.Format;
             } else {
                 dst->GetResource(&dst_res);
                 if (FAILED(dst_res.As(&dst_tex)))
@@ -1711,7 +1815,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 } else if (++g_camera_changes == 4) {
                     g_camera_changes = 0;
                     g_scene_active.store(active);
-                    log::get()->info("DLSS: {} at {}x{}",
+                    log::get()->info("Upscaling: {} at {}x{}",
                                      active ? "scene camera detected" : "returning to native menu",
                                      tw,
                                      th);
@@ -1721,7 +1825,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     g_have_last = false;
                     g_last_resolve_tick.store(0);
                     if (!active && !g_described) {
-                        log::get()->info("DLSS: native menu {}x{}", w, h);
+                        log::get()->info("Upscaling: native menu {}x{}", w, h);
                         g_described = true;
                     }
                     return false;
@@ -1744,7 +1848,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             }
             g_main_seen_ms = now;
 
-            if (inputs_only && far_depth(mvp_current) < 0)
+            if ((inputs_only || !dst || d3d12_sr()) && far_depth(mvp_current) < 0)
                 return false;
             if (!g_described && !inputs_only) {
                 g_described = true;
@@ -1831,7 +1935,10 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             std::array<float, 16> cur_copy {};
             std::memcpy(cur_copy.data(), mvp_current, sizeof(cur_copy));
 
-            if (!inputs_only && !ensure_feature(ctx, cfg.preset.get(), depth_inverted)) {
+            if (!inputs_only && d3d12_sr()) {
+                g_sr_camera = cur_u.m;
+                g_sr_inverted = depth_inverted;
+            } else if (!inputs_only && !ensure_feature(ctx, cfg.preset.get(), depth_inverted)) {
                 g_ngx_failed.store(true);
                 return false;
             }
@@ -1939,7 +2046,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 proxy_present::submit_inputs(
                     ctx, g_sized.depth.Get(), g_sized.mv.Get(), w, h, camera);
                 if (!upscale &&
-                    early::flip_model_state().frame_generation == early::FrameGeneration::fsr &&
+                    standalone_fg() &&
                     install_draws(ctx)) {
                     g_pending = {0, 0, false, false, true};
                     g_waiting.store(ctx);
@@ -1962,13 +2069,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                            cfg.velocity_dump.get());
 
             if (upscale) {
-                if (msaa_desc.SampleDesc.Count > 1) {
+                if (!late_colour && msaa_desc.SampleDesc.Count > 1) {
                     ctx->ResolveSubresource(dst_tex.Get(),
                                             dst_sub,
                                             msaa_tex.Get(),
                                             0,
                                             msaa_view.Format);
-                } else if (dst_tex.Get() != msaa_tex.Get()) {
+                } else if (!late_colour && dst_tex.Get() != msaa_tex.Get()) {
                     ctx->CopySubresourceRegion(dst_tex.Get(),
                                                dst_sub,
                                                0,
@@ -2000,9 +2107,49 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             g_have_last    = true;
             if (!g_announced) {
                 g_announced = true;
-                log::get()->info("DLAA: active, replacing TXAA at {}x{}", w, h);
+                log::get()->info("Upscaling: native AA active at {}x{}", w, h);
             }
             return true;
+        }
+
+        void reset_resolve() {
+            g_waiting.store(nullptr);
+            g_pending = {};
+            g_announced = false;
+            g_described = false;
+            g_scene_active.store(false);
+            g_camera_changes = 0;
+            g_main_seen_ms = 0;
+            g_last_resolve_tick.store(0);
+            g_jit_index.store(0);
+            g_auto_inverted = -1;
+            if (d3d12_sr()) {
+                fsr_sr::shutdown();
+                xess_sr::shutdown();
+            }
+            release_feature();
+            release_sized();
+            g_have_last = false;
+        }
+
+        // Consume watcher requests only at a render job boundary. Never tear
+        // down a provider between its depth pass and its deferred colour draw.
+        void apply_selection() {
+            const auto next = g_requested.load();
+            if (next == g_applied.load())
+                return;
+            reset_resolve();
+            g_method = next.method;
+            g_mode = settings(next.mode);
+            g_mode.factor = sr_factor(next);
+            g_failed.store(false);
+            g_ngx_failed.store(false);
+            g_applied.store(next);
+            const char *provider = g_method == Upscaler::dlss ? "DLSS"
+                                 : g_method == Upscaler::fsr  ? "FSR"
+                                 : g_method == Upscaler::xess ? "XeSS"
+                                                              : "Off";
+            log::get()->info("Upscaling: {} selected (scale {:.3f})", provider, g_mode.factor);
         }
 
         auto caller_in_txaa(void *ret) -> bool {
@@ -2030,22 +2177,15 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                             const float              *mvp_current,
                             const float              *mvp_prior) -> std::uint32_t {
             // TxaaOpenDX resolves a 16x16 test image through this same export.
-            const bool ours = !caller_in_txaa(_ReturnAddress()) &&
-                              !g_failed.load(std::memory_order_relaxed) &&
-                              hooks::registry().enabled<Tag>();
-            if (ours) {
+            if (!caller_in_txaa(_ReturnAddress())) {
                 const std::scoped_lock lock(g_mutex);
-                if (run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, false)) {
-                    return 0; // TXAA_RETURN_OK
+                apply_selection();
+                if (g_method != Upscaler::off && !g_failed.load()) {
+                    if (run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, false))
+                        return 0; // TXAA_RETURN_OK
+                } else if (proxy_present::wants_inputs() && (!g_failed.load() || g_ngx_failed.load())) {
+                    run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, true);
                 }
-            } else if (proxy_present::wants_inputs() && !caller_in_txaa(_ReturnAddress()) &&
-                       (!g_failed.load(std::memory_order_relaxed) || g_ngx_failed.load())) {
-                const std::scoped_lock lock(g_mutex);
-                run(dx_ctx, dst, msaa, depth, mvp_current, mvp_prior, true);
-            } else {
-                // Toggled off: start from a clean history when it comes back.
-                const std::scoped_lock lock(g_mutex);
-                g_have_last = false;
             }
             // Our in-place single-sample job must never reach NVIDIA TXAA's
             // MSAA-only resolve, including startup frames and DLSS failures.
@@ -2090,21 +2230,34 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         // executor. Use a private marker instead of depending on a TXAA context.
         // The final flag skips TXAA setup in the job constructor.
         std::byte g_input_marker {};
-        void      execute_resolve(void         *source,
-                                  void         *depth,
-                                  unsigned      index,
-                                  void         *velocity,
-                                  unsigned char a,
-                                  char          b,
-                                  char          c,
-                                  std::byte    *params,
-                                  void         *renderer) {
-            if (source != &g_input_marker) {
+        // Both direct and queued jobs preserve the full 32-bit subresource
+        // index. A private tag lets us pass the real colour handle as source.
+        constexpr unsigned kSrJob = 0x53520001U;
+        void               execute_resolve(void         *source,
+                                           void         *depth,
+                                           unsigned      index,
+                                           void         *velocity,
+                                           unsigned char a,
+                                           char          b,
+                                           char          c,
+                                           std::byte    *params,
+                                           void         *renderer) {
+            const bool sr = index == kSrJob && c == 1;
+            if (!sr && source != &g_input_marker) {
+                // Returning to the game's MSAA can bypass the marker job.
+                if (g_requested.load() != g_applied.load()) {
+                    const std::scoped_lock lock(g_mutex);
+                    apply_selection();
+                }
                 g_execute_resolve
                     .unsafe_call<void>(source, depth, index, velocity, a, b, c, params, renderer);
                 return;
             }
-            if (!proxy_present::wants_inputs() || (g_failed.load() && !g_ngx_failed.load()))
+            const std::scoped_lock lock(g_mutex);
+            apply_selection();
+            const bool resolve = sr && !g_failed.load() && g_method != Upscaler::off;
+            if ((!resolve && !proxy_present::wants_inputs()) ||
+                (g_failed.load() && !g_ngx_failed.load()))
                 return;
             auto *srv = read_engine_srv(depth);
             if (!srv)
@@ -2113,27 +2266,32 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             ComPtr<ID3D11DeviceContext> ctx;
             srv->GetDevice(&device);
             device->GetImmediateContext(&ctx);
-            const std::scoped_lock lock(g_mutex);
             g_velocity_handle.store(velocity);
+            g_depth_handle.store(depth);
+            auto *colour = resolve && g_mode.factor == 1 ? scene_srv(source) : nullptr;
+            if (resolve && g_mode.factor == 1 && !colour) {
+                fail("native scene colour unavailable");
+                return;
+            }
             run(ctx.Get(),
                 nullptr,
-                nullptr,
+                colour,
                 srv,
                 reinterpret_cast<const float *>(params + 16),
                 reinterpret_cast<const float *>(params + 80),
-                true);
+                !resolve);
         }
         bool g_no_msaa_ready = false;
 
         auto no_msaa() -> bool {
-            return g_no_msaa_ready && !g_failed.load(std::memory_order_relaxed) &&
-                   hooks::registry().enabled<Tag>() &&
+            const auto selection = g_requested.load();
+            return g_no_msaa_ready && selection.method != Upscaler::off &&
+                   (!g_failed.load() || selection != g_applied.load()) &&
                    hooks::registry().config<Tag>().no_msaa.get();
         }
 
         auto detour_msaa_mode(std::byte *settings) -> unsigned {
-            // AA option lives at settings+3384+24; 3 is TXAA.
-            if (no_msaa() && *reinterpret_cast<unsigned *>(settings + 3408) == 3) {
+            if (no_msaa()) {
                 return 0; // engine's ordinary non-MSAA target/shader path
             }
             return g_msaa_mode.unsafe_call<unsigned>(settings);
@@ -2151,17 +2309,23 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         void detour_resolve_stage(std::uintptr_t *renderer, std::byte *frame) {
-            if (proxy_present::wants_inputs()) {
+            const auto selection = g_requested.load();
+            const bool changing = selection != g_applied.load();
+            const bool sr = selection.method != Upscaler::off && (!g_failed.load() || changing);
+            // Queue one inputs-only marker even when switching to Off without FG.
+            if (changing || sr || proxy_present::wants_inputs()) {
                 g_velocity_handle.store(*reinterpret_cast<void **>(frame + 280),
                                         std::memory_order_relaxed);
                 auto *params = reinterpret_cast<std::byte *>(renderer[692]);
                 auto *depth  = *reinterpret_cast<void **>(frame + 40);
                 if (g_execute_resolve && params && depth && params[0] == std::byte {0} &&
                     frame[9] == std::byte {0}) {
+                    auto *colour = *reinterpret_cast<void **>(frame + 32);
+                    const bool in_place = sr && colour && frame[10] == std::byte {0};
                     g_resolve_job(renderer[630],
-                                  &g_input_marker,
+                                  in_place ? colour : &g_input_marker,
                                   depth,
-                                  0,
+                                  in_place ? kSrJob : 0,
                                   *reinterpret_cast<void **>(frame + 280),
                                   0,
                                   0,
@@ -2190,13 +2354,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         void detour_close(void *txaa_ctx) {
             {
                 const std::scoped_lock lock(g_mutex);
-                g_waiting.store(nullptr);
-                g_announced = false;
-                g_scene_active.store(false);
-                g_camera_changes = 0;
-                release_feature();
-                release_sized();
-                g_have_last = false;
+                reset_resolve();
             }
             g_close.unsafe_call<void>(txaa_ctx);
         }
@@ -2219,6 +2377,17 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         // No HUD, or a different output pass: don't inspect next frame's scene draws.
         if (g_waiting.load() && g_pending.native_capture)
             g_waiting.store(nullptr);
+    }
+
+    void HookTraits<Tag>::reload() {
+        const auto &cfg = hooks::registry().config<Tag>();
+        auto mode = cfg.selected_mode();
+        if (mode != DlssMode::off && mode != DlssMode::native && !g_density_hook) {
+            log::get()->warn(
+                "Upscaling: scene scaling or jitter unavailable, keeping native resolution");
+            mode = DlssMode::native;
+        }
+        g_requested.store({mode == DlssMode::off ? Upscaler::off : cfg.method.get(), mode});
     }
 
     auto HookTraits<Tag>::install(const Addrs &addrs) -> bool {
@@ -2245,24 +2414,22 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
         if (addrs.msaa_mode && addrs.resolve_stage && addrs.resolve_job && addrs.txaa_params) {
             g_resolve_job = reinterpret_cast<ResolveJob>(*addrs.resolve_job);
-            const bool armed =
-                mem::arm_inline(g_msaa_mode,
-                                reinterpret_cast<void *>(*addrs.msaa_mode),
-                                reinterpret_cast<void *>(&detour_msaa_mode)) &&
-                mem::arm_inline(g_resolve_stage,
-                                reinterpret_cast<void *>(*addrs.resolve_stage),
-                                reinterpret_cast<void *>(&detour_resolve_stage)) &&
-                mem::arm_inline(g_txaa_params,
-                                reinterpret_cast<void *>(*addrs.txaa_params),
-                                reinterpret_cast<void *>(&detour_txaa_params));
+            const bool armed = mem::arm_inline(g_msaa_mode,
+                                               reinterpret_cast<void *>(*addrs.msaa_mode),
+                                               reinterpret_cast<void *>(&detour_msaa_mode)) &&
+                               mem::arm_inline(g_resolve_stage,
+                                               reinterpret_cast<void *>(*addrs.resolve_stage),
+                                               reinterpret_cast<void *>(&detour_resolve_stage)) &&
+                               mem::arm_inline(g_txaa_params,
+                                               reinterpret_cast<void *>(*addrs.txaa_params),
+                                               reinterpret_cast<void *>(&detour_txaa_params));
             if (armed) {
                 g_no_msaa_ready = true;
-                if (early::flip_model_state().frame_generation == early::FrameGeneration::fsr &&
-                    addrs.execute_resolve &&
+                if (addrs.execute_resolve &&
                     mem::arm_inline(g_execute_resolve,
                                     reinterpret_cast<void *>(*addrs.execute_resolve),
                                     reinterpret_cast<void *>(&execute_resolve))) {
-                    log::get()->info("FSR FG: standalone depth and motion capture installed");
+                    log::get()->info("Standalone render-thread resolve installed");
                 }
                 log::get()->info(
                     "DLAA: NoMsaa hooks ready (single-sample scene, queued own resolve)");
@@ -2274,6 +2441,11 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             }
         } else {
             log::get()->warn("DLAA: NoMsaa patterns missing; retaining MSAA");
+        }
+        if (!g_execute_resolve) {
+            g_failed.store(true);
+            log::get()->error("Upscaling: standalone resolve unavailable, keeping native rendering");
+            return false;
         }
         // All three are needed: setup also builds the FireUi camera, which
         // must stay unjittered. A missing hook leaves DLAA unjittered.
@@ -2309,20 +2481,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 log::get()->warn("DLAA: scene camera setup hook failed; running without jitter");
             }
         }
-        const auto mode = hooks::registry().config<Tag>().mode.get();
-        const bool upscale = mode != DlssMode::off && mode != DlssMode::native;
-        if (upscale && addrs.output_scaling && g_proj_hook) {
-            g_mode    = settings(mode);
+        if (addrs.output_scaling && g_proj_hook) {
             auto hook = mem::make_hook<SceneDensity>(*addrs.output_scaling + 10);
             if (hook)
                 g_density_hook = std::move(*hook);
-            else
-                g_mode = settings(DlssMode::native);
         }
-        if (upscale && !g_density_hook) {
-            log::get()->warn("DLSS: scene scaling or jitter unavailable, keeping native DLAA");
-        }
-        log::get()->info("DLAA: installed{}; select TXAA 2x or 4x in the game to use it",
+        reload();
+        log::get()->info("Upscaling: resolve hooks installed{}",
                          g_proj_hook ? " with scene camera jitter (FireUi camera excluded)"
                                      : ", no camera jitter");
         return true;

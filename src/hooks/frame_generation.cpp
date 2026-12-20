@@ -22,6 +22,7 @@
 #include "hooks/proxy_present.hpp"
 #include "hooks/antilag.hpp"
 #include "hooks/streamline_fg.hpp"
+#include "hooks/xess_fg.hpp"
 #include "mem/inline_hook.hpp"
 
 namespace hooks {
@@ -109,13 +110,16 @@ namespace hooks {
             update_menu(engine);
             const bool fsr = early::flip_model_state().frame_generation ==
                              early::FrameGeneration::fsr;
+            // Whichever provider owns the swap chain; the other is inactive.
             streamline_fg::before_kick();
+            xess_fg::before_kick();
             const auto result     = g_kick.unsafe_call<std::uintptr_t>(engine);
             const bool dlss_generating = streamline_fg::after_kick();
             const float cap = registry().config<Tag>().base_fps_cap.get();
             hold_to(fsr ? proxy_present::fsr_base_cap(cap) : (dlss_generating ? cap : 0.0F));
             if (fsr)
                 antilag::before_input();
+            xess_fg::after_kick(); // XeLL also paces the frames
             return result;
         }
 
@@ -220,14 +224,13 @@ namespace hooks {
                              reinterpret_cast<void *>(&detour_pass))) {
             log::get()->warn("FrameGeneration: failed to hook render passes; no HUD-less picture");
         }
-        // Share depth and motion capture even when no DLSS mode is selected.
-        if (!registry().installed<game::DlaaHook>() &&
-            !HookTraits<game::DlaaHook>::install(addrs)) {
+        // Share depth and motion capture even when no upscaler is selected.
+        if (!registry().installed<game::DlaaHook>()) {
             log::get()->error("FrameGeneration: no depth or motion capture available");
             return false;
         }
         if (early::flip_model_state().frame_generation == early::FrameGeneration::dlss)
-            log::get()->info("FrameGeneration: Reflex runs at frame start; needs TXAA selected in the game");
+            log::get()->info("FrameGeneration: Reflex runs at frame start");
         return true;
     }
 } // namespace hooks

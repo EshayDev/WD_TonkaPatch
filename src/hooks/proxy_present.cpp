@@ -27,6 +27,7 @@
 #include "hooks/fsr_fg.hpp"
 #include "hooks/antilag.hpp"
 #include "hooks/streamline_fg.hpp"
+#include "hooks/xess_fg.hpp"
 
 // The game's side, one slot of shared textures per frame:
 //   TXAA/DLAA resolve: copy depth and motion vectors into the slot
@@ -45,19 +46,29 @@ namespace proxy_present {
         using Microsoft::WRL::ComPtr;
         using Tag = game::FrameGenerationHook;
 
+        using FG = early::FrameGeneration;
+        auto direct() -> bool {
+            return early::flip_model_state().frame_generation == FG::off;
+        }
         auto use_fsr() -> bool {
             return early::flip_model_state().frame_generation == early::FrameGeneration::fsr;
         }
+        auto use_xess() -> bool {
+            return early::flip_model_state().frame_generation == early::FrameGeneration::xess;
+        }
+        auto use_streamline() -> bool {
+            return early::flip_model_state().frame_generation == early::FrameGeneration::dlss;
+        }
         std::atomic<bool> g_fsr_generating {false};
-        std::atomic<float> g_fsr_cap {0.0F};
+        std::atomic<float> g_auto_cap {0.0F}; // base rate for FSR and XeSS
 
         // Streamline doesn't see FSR's interpolated presents. Round the VRR
         // output limit first so odd limits (171 FPS) retain the half frame.
-        auto fsr_base_rate(double hz) -> float {
+        auto base_rate(double hz) -> float {
             return static_cast<float>(std::round(hz - 0.00028 * hz * hz) * 0.5);
         }
 
-        auto fsr_cap(HMONITOR monitor) -> float {
+        auto display_cap(HMONITOR monitor) -> float {
             MONITORINFOEXW info {};
             info.cbSize = sizeof(info);
             if (!GetMonitorInfoW(monitor, &info))
@@ -79,15 +90,15 @@ namespace proxy_present {
                         if (rate.Denominator && rate.Numerator &&
                             DisplayConfigGetDeviceInfo(&name.header) == ERROR_SUCCESS &&
                             wcscmp(name.viewGdiDeviceName, info.szDevice) == 0)
-                            return fsr_base_rate(static_cast<double>(rate.Numerator) /
-                                                 rate.Denominator);
+                            return base_rate(static_cast<double>(rate.Numerator) /
+                                             rate.Denominator);
                     }
                 }
             }
             DEVMODEW mode {};
             mode.dmSize = sizeof(mode);
             return EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode)
-                       ? fsr_base_rate(mode.dmDisplayFrequency)
+                       ? base_rate(mode.dmDisplayFrequency)
                        : 0.0F;
         }
 
@@ -244,10 +255,27 @@ namespace proxy_present {
             g_backbuffer.store(nullptr);
         }
 
+        // Everything the game's context has recorded so far has run.
+        void finish_d3d11(State &s) {
+            if (!s.ctx11 || !s.fence11) {
+                return;
+            }
+            s.ctx11->Signal(s.fence11.Get(), ++s.shared_value);
+            s.ctx11->Flush();
+            if (s.shared12->GetCompletedValue() < s.shared_value &&
+                SUCCEEDED(s.shared12->SetEventOnCompletion(s.shared_value, s.event))) {
+                WaitForSingleObject(s.event, kWaitMs);
+            }
+        }
+
         void pause_generation(State &s) {
             drain(s);
-            if (!use_fsr())
+            // This frame's copies into the shared textures may still be queued,
+            // and freeing those textures under them hangs the game's device.
+            finish_d3d11(s);
+            if (use_streamline())
                 streamline_fg::pause();
+            xess_fg::pause();
             wait_idle(s);
             if (use_fsr()) {
                 g_fsr_generating.store(false);
@@ -255,18 +283,24 @@ namespace proxy_present {
             }
         }
 
-        void release(State &s) {
-            g_running.store(false);
-            g_game.store(nullptr);
+        void release(State &s, bool switching = false) {
             pause_generation(s);
+            if (!switching) {
+                g_running.store(false);
+                g_game.store(nullptr);
+            }
             streamline_fg::detach();
             drop_sized(s);
             s.chain.Reset();
+            if (direct() && s.ctx11)
+                s.ctx11->Flush(); // retire the flip chain before reusing the HWND
             if (use_fsr()) {
                 fsr_fg::shutdown();
                 // The FSR presentation thread holds the Anti-Lag context until teardown.
                 antilag::shutdown();
             }
+            if (use_xess())
+                xess_fg::shutdown();
             s.list.Reset();
             for (auto &a : s.allocators) {
                 a.Reset();
@@ -283,6 +317,11 @@ namespace proxy_present {
             s.ready  = false;
             s.broken = false;
             s.device = nullptr;
+            s.presented = S_OK;
+            s.fence_value = 0;
+            s.current = 0;
+            s.binds = 0;
+            g_dumping.store(false);
         }
 
         auto swap_chain_flags(const State &s) -> UINT {
@@ -399,8 +438,35 @@ namespace proxy_present {
                 return false;
             }
             const bool fsr = use_fsr();
-            const bool started = (!fsr || adesc.VendorId == 0x10DE) && streamline_fg::start(fsr);
-            if (!fsr && !started) {
+            if (direct()) {
+                // Keep the game-owned swap chain stable across Off -> FG.
+                // No D3D12 device, latency SDK or presenter queue while Off.
+                DXGI_SWAP_CHAIN_DESC1 desc {};
+                desc.Width = s.width;
+                desc.Height = s.height;
+                desc.Format = s.format;
+                desc.SampleDesc.Count = 1;
+                desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+                desc.BufferCount = kBuffers;
+                desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+                desc.Flags = swap_chain_flags(s);
+                ComPtr<IDXGISwapChain1> output;
+                if (failed(game_adapter->GetParent(IID_PPV_ARGS(&s.factory)), "D3D11 factory") ||
+                    failed(s.factory->CreateSwapChainForHwnd(s.dev11.Get(), window, &desc, nullptr,
+                                                             nullptr, &output), "D3D11 output") ||
+                    failed(output.As(&s.chain), "D3D11 swap chain"))
+                    return false;
+                s.factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
+                return true;
+            }
+            if (use_xess() && !streamline_fg::reflex_disabled()) {
+                log::get()->error("XeSS FG: cannot start XeLL while Reflex is enabled");
+                return false;
+            }
+            // XeSS runs XeLL, which allows no other latency reduction.
+            const bool started = (use_streamline() || (fsr && adesc.VendorId == 0x10DE)) &&
+                                 streamline_fg::start(fsr);
+            if (use_streamline() && !started) {
                 return false;
             }
 
@@ -422,7 +488,7 @@ namespace proxy_present {
                 return false;
             }
             const bool reflex = started && streamline_fg::attach(s.dev12.Get());
-            if (!fsr && !reflex) {
+            if (use_streamline() && !reflex) {
                 return false;
             }
             if (fsr && !reflex && !(adesc.VendorId == 0x1002 && antilag::init(s.dev12.Get()))) {
@@ -430,7 +496,7 @@ namespace proxy_present {
             }
             // Streamline's factory from here: the swap chain it makes is the
             // one DLSS-G works on.
-            if (!use_fsr()) {
+            if (use_streamline()) {
                 void      *p  = s.factory.Detach();
                 const bool ok = streamline_fg::upgrade(&p);
                 s.factory.Attach(static_cast<IDXGIFactory4 *>(p));
@@ -502,6 +568,17 @@ namespace proxy_present {
             if (use_fsr()) {
                 if (!fsr_fg::create(s.factory.Get(), s.queue.Get(), window, desc, &s.chain))
                     return false;
+            } else if (use_xess()) {
+                if (!xess_fg::create(s.dev12.Get(),
+                                     s.factory.Get(),
+                                     s.queue.Get(),
+                                     window,
+                                     desc,
+                                     hooks::registry()
+                                             .config<game::DlaaHook>()
+                                             .depth_inverted.get() == 1,
+                                     &s.chain))
+                    return false;
             } else if (failed(s.factory->CreateSwapChainForHwnd(s.queue.Get(),
                                                                 window,
                                                                 &desc,
@@ -527,6 +604,44 @@ namespace proxy_present {
             return true;
         }
 
+        auto provider_name(FG mode) -> const char * {
+            switch (mode) {
+                case FG::fsr: return "FSR";
+                case FG::dlss: return "DLSS";
+                case FG::xess: return "XeSS";
+                default: return "Off";
+            }
+        }
+
+        // The watcher publishes only a request. Never touch DXGI there:
+        // the old presenter must finish before any provider state changes.
+        auto switch_output(State &s, IUnknown *device, FG requested) -> bool {
+            auto &flip = early::flip_model_state();
+            const FG previous = flip.frame_generation.load();
+            log::get()->info("Frame Generation: switching {} -> {}", provider_name(previous),
+                             provider_name(requested));
+            if (s.ready)
+                release(s, true);
+            auto open = [&](FG mode) {
+                flip.frame_generation.store(mode);
+                if (!init(s, device, s.window)) {
+                    release(s, true);
+                    return false;
+                }
+                s.device = identity(device);
+                s.ready = true;
+                return true;
+            };
+            if (open(requested))
+                return true;
+            log::get()->warn("Frame Generation: {} unavailable, restoring presentation",
+                             provider_name(requested));
+            const bool restored = (previous != requested && open(previous)) ||
+                                  (previous != FG::off && open(FG::off));
+            flip.requested.compare_exchange_strong(requested, flip.frame_generation.load());
+            return restored;
+        }
+
         // The hidden windows live on a thread of ours that pumps messages.
         // Windows sends messages to every top-level window (and waits for the
         // reply) on display and setting changes; a window owned by a game
@@ -538,7 +653,7 @@ namespace proxy_present {
 
         auto CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
             if (msg == WM_DISPLAYCHANGE)
-                g_fsr_cap.store(0.0F);
+                g_auto_cap.store(0.0F);
             if (hwnd == g_manager && msg == kMakeWindow) {
                 // Never shown: the game's swap chain lives on it so its calls
                 // keep working, while our swap chain owns the real window.
@@ -637,11 +752,25 @@ namespace proxy_present {
             s.width  = width;
             s.height = height;
             s.format = format;
-            if (!create_sized(s)) {
+            if (!direct() && !create_sized(s)) {
                 return false;
             }
             s.broken = false;
             return true;
+        }
+
+        // XeLL has its own limiter, for presented frames. Its settings may only
+        // change while the GPU is idle, so finish what both devices have first.
+        void update_xess_cap(State &s) {
+            const float configured = hooks::registry().config<Tag>().base_fps_cap.get();
+            const float base       = configured == 0.0F ? g_auto_cap.load() : configured;
+            const float output     = base > 0.0F ? base * 2.0F : 0.0F;
+            if (output == xess_fg::output_cap() || (configured == 0.0F && base == 0.0F))
+                return;
+            drain(s);
+            finish_d3d11(s);
+            wait_idle(s);
+            xess_fg::set_output_cap(output);
         }
 
         // The current slot, once D3D12 is done with the frame it held last.
@@ -708,14 +837,22 @@ namespace proxy_present {
             s.queue->Signal(s.fence.Get(), ++s.fence_value);
             s.allocator_busy.at(index) = s.fence_value;
 
-            if (!use_fsr()) {
+            if (use_streamline()) {
                 streamline_fg::prepare(f.id, inputs, f.generate);
+            } else if (use_xess()) {
+                xess_fg::prepare(f.id, inputs, f.generate);
             } else {
                 antilag::mark_end_of_frame_rendering(s.chain.Get());
             }
-            streamline_fg::present_start(f.id);
+            if (use_xess())
+                xess_fg::present_start(f.id);
+            else
+                streamline_fg::present_start(f.id);
             const HRESULT hr = s.chain->Present(f.sync, f.tear ? DXGI_PRESENT_ALLOW_TEARING : 0U);
-            streamline_fg::present_end(f.id);
+            if (use_xess())
+                xess_fg::present_end(f.id);
+            else
+                streamline_fg::present_end(f.id);
             // Keep the shared slot alive through work submitted during Present.
             s.queue->Signal(s.fence.Get(), ++s.fence_value);
 
@@ -857,7 +994,7 @@ namespace proxy_present {
             s.height  = height;
             s.format  = format;
             s.tearing = tearing;
-            if (!init(s, d3d11_device, window)) {
+            if (!switch_output(s, d3d11_device, early::flip_model_state().requested.load())) {
                 log::get()->error("ProxyPresent: unavailable, the game presents normally");
                 release(s);
                 return nullptr;
@@ -912,9 +1049,6 @@ namespace proxy_present {
         }
         auto                  &s = state();
         const std::scoped_lock lock(s.mutex);
-        if (!s.ready) {
-            return false;
-        }
         result = S_OK;
         if ((flags & DXGI_PRESENT_TEST) != 0) {
             const std::scoped_lock q(s.qmutex);
@@ -929,27 +1063,48 @@ namespace proxy_present {
         }
         D3D11_TEXTURE2D_DESC bd {};
         bb->GetDesc(&bd);
+        const auto &flip = early::flip_model_state();
+        const FG requested = flip.requested.load();
+        if (!s.ready || requested != flip.frame_generation.load()) {
+            ComPtr<ID3D11Device> device;
+            bb->GetDevice(&device);
+            if (!switch_output(s, device.Get(), requested)) {
+                result = DXGI_ERROR_DEVICE_RESET;
+                return true;
+            }
+        }
         if (s.broken || bd.Width != s.width || bd.Height != s.height || bd.Format != s.format) {
             if (!resize(s, bd.Width, bd.Height, bd.Format)) {
                 return true;
             }
         }
+        if (direct()) {
+            ComPtr<ID3D11Texture2D> output;
+            result = s.chain->GetBuffer(0, IID_PPV_ARGS(&output));
+            if (SUCCEEDED(result)) {
+                s.ctx11->CopyResource(output.Get(), bb.Get());
+                result = s.chain->Present(sync, flags);
+            }
+            return true;
+        }
         g_backbuffer.store(bb.Get());
-        if (use_fsr()) {
+        if (use_fsr() || use_xess()) {
             static HMONITOR last_monitor {};
             static unsigned check_display {};
             if (check_display++ % 120 == 0) {
                 const auto monitor = MonitorFromWindow(s.window, MONITOR_DEFAULTTONEAREST);
-                if (monitor != last_monitor || !g_fsr_cap.load()) {
+                if (monitor != last_monitor || !g_auto_cap.load()) {
                     last_monitor = monitor;
-                    const float cap = fsr_cap(monitor);
-                    g_fsr_cap.store(cap);
-                    log::get()->info("FSR FG: automatic pacing {:.1f} base / {:.0f} output FPS",
-                                     cap, cap * 2.0F);
+                    const float cap = display_cap(monitor);
+                    g_auto_cap.store(cap);
+                    log::get()->info("{} FG: automatic pacing {:.1f} base / {:.0f} output FPS",
+                                     use_fsr() ? "FSR" : "XeSS", cap, cap * 2.0F);
                 }
             }
         }
-        const std::uint32_t id = streamline_fg::take_frame();
+        if (use_xess())
+            update_xess_cap(s);
+        const std::uint32_t id = use_xess() ? xess_fg::take_frame() : streamline_fg::take_frame();
 
         // Back-pressure: wait while the presenter is a frame behind, as the
         // game's own Present would block on a full queue.
@@ -974,7 +1129,7 @@ namespace proxy_present {
         Frame f;
         f.slot         = s.current;
         f.shared_value = s.shared_value;
-        f.sync         = sync;
+        f.sync         = use_xess() ? std::min(sync, 1U) : sync; // XeLL allows no other intervals
         f.tear         = s.tearing && sync == 0 && (flags & DXGI_PRESENT_ALLOW_TEARING) != 0;
         f.id           = id;
         f.has_inputs   = slot.has_inputs;
@@ -1026,11 +1181,12 @@ namespace proxy_present {
     auto fsr_base_cap(float configured) -> float {
         if (!g_fsr_generating.load())
             return 0.0F;
-        return configured == 0.0F ? g_fsr_cap.load() : configured;
+        return configured == 0.0F ? g_auto_cap.load() : configured;
     }
 
     auto wants_inputs() -> bool {
-        return g_running.load(std::memory_order_acquire) && (use_fsr() || streamline_fg::active());
+        return g_running.load(std::memory_order_acquire) &&
+               (use_fsr() || xess_fg::active() || streamline_fg::active());
     }
 
     auto dumping() -> bool {
@@ -1071,7 +1227,7 @@ namespace proxy_present {
     }
 
     auto is_backbuffer(ID3D11Resource *target) -> bool {
-        return target && target == g_backbuffer.load() && use_fsr();
+        return target && target == g_backbuffer.load() && !use_streamline();
     }
 
     auto capture_hudless(ID3D11DeviceContext *ctx, ID3D11Resource *target) -> bool {

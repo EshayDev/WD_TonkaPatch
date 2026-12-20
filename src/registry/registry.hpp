@@ -112,11 +112,20 @@ namespace hooks {
             set_enabled<Tag>(on);
         }
 
+        // Dormant render hooks need to be armed before the game creates its
+        // resources, even when the first INI selects Off.
+        template<typename Tag>
+        static constexpr auto install_when_disabled() -> bool {
+            if constexpr (requires { HookTraits<Tag>::install_when_disabled; })
+                return HookTraits<Tag>::install_when_disabled;
+            return false;
+        }
+
         template<typename Tag>
         auto install_one(const game::Addresses &addrs) -> bool {
             using T = HookTraits<Tag>;
 
-            if (!enabled<Tag>()) {
+            if (!enabled<Tag>() && !install_when_disabled<Tag>()) {
                 log::get()->info("Hook '{}': disabled", T::name);
                 return false;
             }
@@ -163,7 +172,7 @@ namespace hooks {
         template<typename Tag>
         void notify_reload() {
             if constexpr (HasOnReload<Tag>) {
-                if (installed<Tag>() && enabled<Tag>()) {
+                if (installed<Tag>() && (enabled<Tag>() || install_when_disabled<Tag>())) {
                     diagnostics::set_current_hook_name(HookTraits<Tag>::name);
                     HookTraits<Tag>::on_reload(config<Tag>());
                     diagnostics::set_current_hook_name({});
@@ -178,7 +187,7 @@ namespace hooks {
             const int enabled_count   = (static_cast<int>(enabled<Tags>()) + ...);
             const int installed_count = (static_cast<int>(install_one<Tags>(addrs)) + ...);
 
-            log::get()->info("Initialization complete: {}/{} enabled hooks installed ({} total)",
+            log::get()->info("Initialization complete: {} hooks installed, {} enabled ({} total)",
                              installed_count,
                              enabled_count,
                              sizeof...(Tags));

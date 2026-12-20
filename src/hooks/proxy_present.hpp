@@ -8,12 +8,12 @@
 #include "hooks/streamline_fg.hpp"
 
 // Presents the game's D3D11 frames through a D3D12 swap chain of our own, as
-// both frame generation backends use D3D12.
+// all frame generation backends use D3D12.
 //
 // The game's swap chain is created on a hidden window, so every call the game
 // makes on it still works; its Present copies the back buffer into a texture
 // shared with a D3D12 device on the same adapter and hands it to a presenter
-// thread, which presents it on the game's window through Streamline or FidelityFX.
+// thread, which presents it on the game's window through Streamline, FidelityFX or XeSS.
 namespace proxy_present {
     auto fsr_base_cap(float configured) -> float;
     // Creates the D3D12 device, queue and swap chain for `window`, sized and

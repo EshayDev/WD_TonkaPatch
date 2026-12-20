@@ -15,7 +15,7 @@ namespace early {
     // Lyall's intro skips, armed before engine startup.
     void install_intro_skip();
 
-    enum class FrameGeneration { off, dlss, fsr };
+    enum class FrameGeneration { off, dlss, fsr, xess };
     struct FlipModelSettings {
         bool allow_tearing  = true;
         int  buffer_count   = 0;
@@ -24,7 +24,8 @@ namespace early {
     };
 
     struct FlipModelState {
-        FrameGeneration frame_generation = FrameGeneration::off;
+        std::atomic<FrameGeneration> frame_generation {FrameGeneration::off};
+        std::atomic<FrameGeneration> requested {FrameGeneration::off};
         bool                       configured = false; // [Flip Model] Enabled
         std::atomic<bool>          armed {false};      // factory vtable patched
         std::atomic<bool>          tearing_supported {false};
