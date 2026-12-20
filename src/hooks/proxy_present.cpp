@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <condition_variable>
 #include <d3d11_4.h>
 #include <d3d12.h>
@@ -23,6 +24,8 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/hooks.hpp"
+#include "hooks/fsr_fg.hpp"
+#include "hooks/antilag.hpp"
 #include "hooks/streamline_fg.hpp"
 
 // The game's side, one slot of shared textures per frame:
@@ -31,17 +34,62 @@
 //   Present:           copy the back buffer; signal the shared fence; flush;
 //                      queue the slot for the presenter thread and return
 // Presenter thread (ours), so neither the game's job threads nor its main
-// thread wait for DLSS-G's pacing:
-//   D3D12: wait for the shared fence; copy to the back buffer; signal; tag the
-//   slot's textures; Present (DLSS-G paces its frames here); signal
-// The game's frame rate is held by Reflex, which sleeps the main thread at the
-// start of a frame (hooks/frame_generation.cpp). At most kQueued frames wait
+// thread wait for frame generation pacing:
+//   D3D12: wait for the shared fence; copy to the back buffer; prepare or tag
+//   inputs for the selected provider; Present; signal.
+// At most kQueued frames wait
 // for the presenter; past that the game's Present waits, as a real one would.
 
 namespace proxy_present {
     namespace {
         using Microsoft::WRL::ComPtr;
         using Tag = game::FrameGenerationHook;
+
+        auto use_fsr() -> bool {
+            return early::flip_model_state().frame_generation == early::FrameGeneration::fsr;
+        }
+        std::atomic<bool> g_fsr_generating {false};
+        std::atomic<float> g_fsr_cap {0.0F};
+
+        // Streamline doesn't see FSR's interpolated presents. Round the VRR
+        // output limit first so odd limits (171 FPS) retain the half frame.
+        auto fsr_base_rate(double hz) -> float {
+            return static_cast<float>(std::round(hz - 0.00028 * hz * hz) * 0.5);
+        }
+
+        auto fsr_cap(HMONITOR monitor) -> float {
+            MONITORINFOEXW info {};
+            info.cbSize = sizeof(info);
+            if (!GetMonitorInfoW(monitor, &info))
+                return 0.0F;
+
+            // EnumDisplaySettings truncates fractional rates (e.g. 179.98 Hz).
+            UINT32 count {}, modes {};
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &count, &modes) == ERROR_SUCCESS) {
+                std::vector<DISPLAYCONFIG_PATH_INFO> paths(count);
+                std::vector<DISPLAYCONFIG_MODE_INFO> config(modes);
+                if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &count, paths.data(), &modes,
+                                       config.data(), nullptr) == ERROR_SUCCESS) {
+                    paths.resize(count);
+                    for (const auto &path : paths) {
+                        DISPLAYCONFIG_SOURCE_DEVICE_NAME name {};
+                        name.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(name),
+                                       path.sourceInfo.adapterId, path.sourceInfo.id};
+                        const auto rate = path.targetInfo.refreshRate;
+                        if (rate.Denominator && rate.Numerator &&
+                            DisplayConfigGetDeviceInfo(&name.header) == ERROR_SUCCESS &&
+                            wcscmp(name.viewGdiDeviceName, info.szDevice) == 0)
+                            return fsr_base_rate(static_cast<double>(rate.Numerator) /
+                                                 rate.Denominator);
+                    }
+                }
+            }
+            DEVMODEW mode {};
+            mode.dmSize = sizeof(mode);
+            return EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode)
+                       ? fsr_base_rate(mode.dmDisplayFrequency)
+                       : 0.0F;
+        }
 
         constexpr UINT        kBuffers = 3;
         constexpr UINT        kSlots   = 6;
@@ -196,14 +244,29 @@ namespace proxy_present {
             g_backbuffer.store(nullptr);
         }
 
+        void pause_generation(State &s) {
+            drain(s);
+            if (!use_fsr())
+                streamline_fg::pause();
+            wait_idle(s);
+            if (use_fsr()) {
+                g_fsr_generating.store(false);
+                fsr_fg::pause();
+            }
+        }
+
         void release(State &s) {
             g_running.store(false);
             g_game.store(nullptr);
-            drain(s);
-            streamline_fg::pause();
-            wait_idle(s);
+            pause_generation(s);
+            streamline_fg::detach();
             drop_sized(s);
             s.chain.Reset();
+            if (use_fsr()) {
+                fsr_fg::shutdown();
+                // The FSR presentation thread holds the Anti-Lag context until teardown.
+                antilag::shutdown();
+            }
             s.list.Reset();
             for (auto &a : s.allocators) {
                 a.Reset();
@@ -335,7 +398,9 @@ namespace proxy_present {
                 failed(game_adapter->GetDesc(&adesc), "IDXGIAdapter::GetDesc")) {
                 return false;
             }
-            if (!streamline_fg::start()) {
+            const bool fsr = use_fsr();
+            const bool started = (!fsr || adesc.VendorId == 0x10DE) && streamline_fg::start(fsr);
+            if (!fsr && !started) {
                 return false;
             }
 
@@ -356,12 +421,16 @@ namespace proxy_present {
                        "D3D12CreateDevice")) {
                 return false;
             }
-            if (!streamline_fg::attach(s.dev12.Get())) {
+            const bool reflex = started && streamline_fg::attach(s.dev12.Get());
+            if (!fsr && !reflex) {
                 return false;
+            }
+            if (fsr && !reflex && !(adesc.VendorId == 0x1002 && antilag::init(s.dev12.Get()))) {
+                log::get()->info("FSR FG: using software pacing without driver latency reduction");
             }
             // Streamline's factory from here: the swap chain it makes is the
             // one DLSS-G works on.
-            {
+            if (!use_fsr()) {
                 void      *p  = s.factory.Detach();
                 const bool ok = streamline_fg::upgrade(&p);
                 s.factory.Attach(static_cast<IDXGIFactory4 *>(p));
@@ -430,14 +499,17 @@ namespace proxy_present {
             desc.AlphaMode   = DXGI_ALPHA_MODE_IGNORE;
             desc.Flags       = swap_chain_flags(s);
             ComPtr<IDXGISwapChain1> created;
-            if (failed(s.factory->CreateSwapChainForHwnd(s.queue.Get(),
-                                                         window,
-                                                         &desc,
-                                                         nullptr,
-                                                         nullptr,
-                                                         &created),
-                       "CreateSwapChainForHwnd") ||
-                failed(created.As(&s.chain), "IDXGISwapChain3")) {
+            if (use_fsr()) {
+                if (!fsr_fg::create(s.factory.Get(), s.queue.Get(), window, desc, &s.chain))
+                    return false;
+            } else if (failed(s.factory->CreateSwapChainForHwnd(s.queue.Get(),
+                                                                window,
+                                                                &desc,
+                                                                nullptr,
+                                                                nullptr,
+                                                                &created),
+                              "CreateSwapChainForHwnd") ||
+                       failed(created.As(&s.chain), "IDXGISwapChain3")) {
                 return false;
             }
             s.factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
@@ -465,6 +537,8 @@ namespace proxy_present {
         HWND                 g_manager   = nullptr; // message-only, on the window thread
 
         auto CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
+            if (msg == WM_DISPLAYCHANGE)
+                g_fsr_cap.store(0.0F);
             if (hwnd == g_manager && msg == kMakeWindow) {
                 // Never shown: the game's swap chain lives on it so its calls
                 // keep working, while our swap chain owns the real window.
@@ -546,9 +620,7 @@ namespace proxy_present {
         }
 
         auto resize(State &s, UINT width, UINT height, DXGI_FORMAT format) -> bool {
-            drain(s);
-            streamline_fg::pause();
-            wait_idle(s);
+            pause_generation(s);
             drop_sized(s);
             s.allocator_busy = {};
             s.broken         = true;
@@ -616,29 +688,35 @@ namespace proxy_present {
             s.list->CopyResource(s.backbuffers.at(index).Get(), slot.color.tex12.Get());
             std::swap(barrier.Transition.StateBefore, barrier.Transition.StateAfter);
             s.list->ResourceBarrier(1, &barrier);
+
+            streamline_fg::Inputs in;
+            in.depth           = slot.depth.tex12.Get();
+            in.motion          = slot.motion.tex12.Get();
+            in.hudless         = f.has_hudless ? slot.hudless.tex12.Get() : nullptr;
+            in.width           = slot.width;
+            in.height          = slot.height;
+            in.output_width    = s.width;
+            in.output_height   = s.height;
+            in.camera          = f.camera;
+            const auto *inputs = f.has_inputs ? &in : nullptr;
+            if (use_fsr()) {
+                g_fsr_generating.store(fsr_fg::prepare(s.list.Get(), inputs, f.generate));
+            }
             s.list->Close();
             ID3D12CommandList *const lists[] {s.list.Get()};
             s.queue->ExecuteCommandLists(1, lists);
-            // Before Present: what DLSS-G queues after it must not hold up the
-            // next frame's copy.
             s.queue->Signal(s.fence.Get(), ++s.fence_value);
             s.allocator_busy.at(index) = s.fence_value;
 
-            streamline_fg::Inputs in;
-            in.depth   = slot.depth.tex12.Get();
-            in.motion  = slot.motion.tex12.Get();
-            in.hudless = f.has_hudless ? slot.hudless.tex12.Get() : nullptr;
-            in.width         = slot.width;
-            in.height        = slot.height;
-            in.output_width  = s.width;
-            in.output_height = s.height;
-            in.camera  = f.camera;
-            streamline_fg::prepare(f.id, f.has_inputs ? &in : nullptr, f.generate);
-
+            if (!use_fsr()) {
+                streamline_fg::prepare(f.id, inputs, f.generate);
+            } else {
+                antilag::mark_end_of_frame_rendering(s.chain.Get());
+            }
             streamline_fg::present_start(f.id);
             const HRESULT hr = s.chain->Present(f.sync, f.tear ? DXGI_PRESENT_ALLOW_TEARING : 0U);
             streamline_fg::present_end(f.id);
-            // DLSS-G reads the slot's textures on this queue inside Present.
+            // Keep the shared slot alive through work submitted during Present.
             s.queue->Signal(s.fence.Get(), ++s.fence_value);
 
             if (hr != S_OK && hr != s.presented && s.odd_results < 50) {
@@ -857,6 +935,20 @@ namespace proxy_present {
             }
         }
         g_backbuffer.store(bb.Get());
+        if (use_fsr()) {
+            static HMONITOR last_monitor {};
+            static unsigned check_display {};
+            if (check_display++ % 120 == 0) {
+                const auto monitor = MonitorFromWindow(s.window, MONITOR_DEFAULTTONEAREST);
+                if (monitor != last_monitor || !g_fsr_cap.load()) {
+                    last_monitor = monitor;
+                    const float cap = fsr_cap(monitor);
+                    g_fsr_cap.store(cap);
+                    log::get()->info("FSR FG: automatic pacing {:.1f} base / {:.0f} output FPS",
+                                     cap, cap * 2.0F);
+                }
+            }
+        }
         const std::uint32_t id = streamline_fg::take_frame();
 
         // Back-pressure: wait while the presenter is a frame behind, as the
@@ -888,8 +980,7 @@ namespace proxy_present {
         f.has_inputs   = slot.has_inputs;
         f.has_hudless  = slot.has_inputs && slot.has_hudless;
         f.camera       = slot.camera;
-        // Menus can still resolve TXAA. Generation must be off there, or Reflex
-        // goes on holding the game to half the frame rate limit.
+        // Menus can still render a 3D scene. Stop interpolation and the base cap.
         const bool scene = slot.has_inputs && !hooks::frame_generation::in_menu();
         s.warm           = scene ? std::min(s.warm + 1, kWarmup) : 0;
         f.generate =
@@ -932,8 +1023,14 @@ namespace proxy_present {
         return true;
     }
 
+    auto fsr_base_cap(float configured) -> float {
+        if (!g_fsr_generating.load())
+            return 0.0F;
+        return configured == 0.0F ? g_fsr_cap.load() : configured;
+    }
+
     auto wants_inputs() -> bool {
-        return g_running.load(std::memory_order_acquire) && streamline_fg::active();
+        return g_running.load(std::memory_order_acquire) && (use_fsr() || streamline_fg::active());
     }
 
     auto dumping() -> bool {
@@ -971,6 +1068,24 @@ namespace proxy_present {
         ctx->CopyResource(slot.motion.tex11.Get(), motion);
         slot.camera     = camera;
         slot.has_inputs = true;
+    }
+
+    auto is_backbuffer(ID3D11Resource *target) -> bool {
+        return target && target == g_backbuffer.load() && use_fsr();
+    }
+
+    auto capture_hudless(ID3D11DeviceContext *ctx, ID3D11Resource *target) -> bool {
+        if (!is_backbuffer(target))
+            return false;
+        auto                  &s = state();
+        const std::scoped_lock lock(s.mutex);
+        auto                  &slot = s.slots.at(s.current);
+        if (!s.ready || s.broken || !s.opened || !slot.has_inputs ||
+            hooks::registry().config<Tag>().hud_pass.get() != 0)
+            return false;
+        ctx->CopyResource(slot.hudless.tex11.Get(), target);
+        slot.has_hudless = true;
+        return true;
     }
 
     auto target_bound(ID3D11DeviceContext *ctx, ID3D11RenderTargetView *target) -> bool {

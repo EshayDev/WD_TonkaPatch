@@ -254,7 +254,13 @@ namespace init {
             flip.buffer_count =
                 hooks::default_parser<int> {}(value("Flip Model", "BufferCount", "0"));
             flip.rebind_targets = get_bool("Flip Model", "RebindRenderTargets", "true");
-            flip.frame_generation = get_bool("Frame Generation", "Enabled", "false");
+            // Old INIs selected DLSS-G with Enabled=true. An explicit Mode wins.
+            const auto mode = value("Frame Generation", "Mode",
+                                    get_bool("Frame Generation", "Enabled", "false") ? "DLSS" : "Off");
+            if (hooks::detail::ascii_iequal(hooks::detail::trim(mode), "FSR"))
+                flip.frame_generation = early::FrameGeneration::fsr;
+            else if (hooks::detail::ascii_iequal(hooks::detail::trim(mode), "DLSS"))
+                flip.frame_generation = early::FrameGeneration::dlss;
             early::install_flip_model(flip);
         }
         if (get_bool("System Detection", "Enabled", "true")) {

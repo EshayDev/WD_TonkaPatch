@@ -329,7 +329,7 @@ namespace hooks {
             ChainState           st =
                 modify({d.SwapEffect, d.BufferCount, d.BufferDesc.Format, d.SampleDesc, d.Flags});
             HWND hidden = nullptr;
-            if (g_settings.frame_generation && d.Windowed != FALSE) {
+            if (g_settings.frame_generation != early::FrameGeneration::off && d.Windowed != FALSE) {
                 hidden = proxy_present::create(dev,
                                                d.OutputWindow,
                                                d.BufferDesc.Width,
@@ -399,7 +399,8 @@ namespace hooks {
             ChainState st = modify({d.SwapEffect, d.BufferCount, d.Format, d.SampleDesc, d.Flags});
             HWND       target = hwnd;
             HWND       hidden = nullptr;
-            if (g_settings.frame_generation && (fs == nullptr || fs->Windowed != FALSE)) {
+            if (g_settings.frame_generation != early::FrameGeneration::off &&
+                (fs == nullptr || fs->Windowed != FALSE)) {
                 hidden = proxy_present::create(dev, hwnd, d.Width, d.Height, d.Format, st.tearing);
                 if (hidden != nullptr) {
                     target = hidden;
@@ -984,6 +985,7 @@ namespace early {
     void install_flip_model(const FlipModelSettings &settings) {
         hooks::g_settings             = settings;
         flip_model_state().configured = true;
+        flip_model_state().frame_generation = settings.frame_generation;
         if (HANDLE t = CreateThread(nullptr, 0, &hooks::wait_for_dxgi, nullptr, 0, nullptr)) {
             CloseHandle(t);
         }

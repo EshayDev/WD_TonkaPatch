@@ -8,13 +8,14 @@
 #include "hooks/streamline_fg.hpp"
 
 // Presents the game's D3D11 frames through a D3D12 swap chain of our own, as
-// DLSS Frame Generation runs on D3D12 only.
+// both frame generation backends use D3D12.
 //
 // The game's swap chain is created on a hidden window, so every call the game
 // makes on it still works; its Present copies the back buffer into a texture
 // shared with a D3D12 device on the same adapter and hands it to a presenter
-// thread, which presents it on the game's window through Streamline.
+// thread, which presents it on the game's window through Streamline or FidelityFX.
 namespace proxy_present {
+    auto fsr_base_cap(float configured) -> float;
     // Creates the D3D12 device, queue and swap chain for `window`, sized and
     // formatted like the game's back buffer. Returns the hidden window the
     // game's swap chain should be created on, or nullptr to present normally.
@@ -43,9 +44,11 @@ namespace proxy_present {
     // window, not the hidden one.
     auto resize_size(IUnknown *chain, UINT &width, UINT &height) -> bool;
 
-    // ---- DLSS-G inputs, on the game's immediate context between two Presents
+    // ---- Frame generation inputs, on the game's immediate context between two Presents
 
     auto wants_inputs() -> bool;
+    auto is_backbuffer(ID3D11Resource *target) -> bool;
+    auto capture_hudless(ID3D11DeviceContext *ctx, ID3D11Resource *target) -> bool;
     // The scene's depth (R32_FLOAT) and motion (R16G16_FLOAT, pixels).
     void submit_inputs(ID3D11DeviceContext *ctx, ID3D11Texture2D *depth, ID3D11Texture2D *motion,
                        UINT width, UINT height, const streamline_fg::Camera &camera);

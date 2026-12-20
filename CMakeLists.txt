@@ -27,6 +27,8 @@ include(cmake/deps/mINI.cmake)
 include(cmake/deps/spdlog.cmake)
 include(cmake/deps/dlss.cmake)
 include(cmake/deps/streamline.cmake)
+include(cmake/deps/fidelityfx.cmake)
+include(cmake/deps/antilag.cmake)
 
 # ---- Generated version info -------------------------------------------------
 
@@ -86,6 +88,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     spdlog::spdlog_header_only
     NGX::SDK
     Streamline::Headers
+    FidelityFX::Headers
+    AntiLag2::Headers
     dxgi
     winmm
     ole32
@@ -94,7 +98,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     ws2_32
 )
 
-# ---- Ship the INI and the DLSS runtime beside the ASI -------------------------
+# ---- Ship the INIs and graphics runtimes beside the ASI -----------------------
 
 # The DLAA hook points NGX at the ASI's own directory to find nvngx_dlss.dll.
 
@@ -108,4 +112,15 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${DLSS_RUNTIME_DLL}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/nvngx_dlss.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${FFX_RUNTIME_DLL}"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/amd_fidelityfx_dx12.dll"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/licenses/AMD-FidelityFX-SDK.txt"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses/AMD-FidelityFX-SDK.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/licenses/AMD-AntiLag2-SDK.txt"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/licenses/AMD-AntiLag2-SDK.txt"
 )

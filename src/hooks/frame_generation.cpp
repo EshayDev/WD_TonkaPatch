@@ -1,5 +1,6 @@
 #include "hooks/frame_generation.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -19,6 +20,7 @@
 #include "early/early.hpp"
 #include "hooks/hooks.hpp"
 #include "hooks/proxy_present.hpp"
+#include "hooks/antilag.hpp"
 #include "hooks/streamline_fg.hpp"
 #include "mem/inline_hook.hpp"
 
@@ -39,6 +41,7 @@ namespace hooks {
 #pragma clang diagnostic pop
 
         std::atomic<bool> g_in_menu {false};
+        thread_local bool g_hud_pass = false;
 
         // The main loop's object is also the pause manager (sub_7FFBFD63D550):
         // +40h how many things ask for a pause, +68h paused, +6Ah requests are
@@ -56,15 +59,63 @@ namespace hooks {
             }
         }
 
+        auto now_ms() -> double {
+            LARGE_INTEGER t {};
+            LARGE_INTEGER f {};
+            QueryPerformanceCounter(&t);
+            QueryPerformanceFrequency(&f);
+            return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+        }
+
+        // Holds the calling (main) thread to an even rhythm. A late frame starts
+        // a new rhythm instead of being caught up on: bunched frames would push
+        // the doubled output into V-Sync.
+        void hold_to(float fps) {
+            static double next = 0.0;
+            if (!(fps > 1.0F)) {
+                next = 0.0;
+                return;
+            }
+            const double t0     = now_ms();
+            const double period = 1000.0 / static_cast<double>(fps);
+            if (t0 >= next) {
+                next = t0 + period;
+                return;
+            }
+            static HANDLE timer = CreateWaitableTimerExW(nullptr,
+                                                         nullptr,
+                                                         CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                                         TIMER_ALL_ACCESS);
+            const double  left  = std::min(next - t0, period);
+            const double  end   = t0 + left;
+            if (timer != nullptr && left > 1.5) {
+                LARGE_INTEGER due {};
+                due.QuadPart = -static_cast<LONGLONG>((left - 1.0) * 10000.0);
+                if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE) != FALSE) {
+                    WaitForSingleObject(timer, 100);
+                }
+            }
+            while (now_ms() < end) {
+                YieldProcessor();
+            }
+            next = end + period;
+        }
+
         // Main loop (sub_7FFBFE2236A0): hands the frame simulated last to the
         // renderer (sub_7FFBFD638750), then simulates the next one while that
         // renders. Sleeping right after the hand-over delays neither the
         // previous frame's rendering nor the next one's input.
         auto detour_kick(std::byte *engine) -> std::uintptr_t {
             update_menu(engine);
+            const bool fsr = early::flip_model_state().frame_generation ==
+                             early::FrameGeneration::fsr;
             streamline_fg::before_kick();
-            const auto result = g_kick.unsafe_call<std::uintptr_t>(engine);
-            streamline_fg::after_kick(registry().config<Tag>().base_fps_cap.get());
+            const auto result     = g_kick.unsafe_call<std::uintptr_t>(engine);
+            const bool dlss_generating = streamline_fg::after_kick();
+            const float cap = registry().config<Tag>().base_fps_cap.get();
+            hold_to(fsr ? proxy_present::fsr_base_cap(cap) : (dlss_generating ? cap : 0.0F));
+            if (fsr)
+                antilag::before_input();
             return result;
         }
 
@@ -102,6 +153,9 @@ namespace hooks {
         // (+10h a view, else the texture object's view at +38h).
         auto detour_pass(std::byte *pass) -> std::uintptr_t {
             if (proxy_present::wants_inputs()) {
+                // FireUi preserves the post-effect colour and clears only depth.
+                // SMAA's earlier full-size targets also bind depth but use 0x1x flags.
+                g_hud_pass = *reinterpret_cast<unsigned *>(pass + 0x3C) == 2;
                 auto *ctx    = *reinterpret_cast<ID3D11DeviceContext **>(pass + 0x10);
                 auto *handle = *reinterpret_cast<std::byte ***>(pass + 0x78);
                 if (ctx != nullptr && handle != nullptr) {
@@ -122,7 +176,12 @@ namespace hooks {
     } // namespace
 
     namespace frame_generation {
+        auto in_hud_pass() -> bool {
+            return g_hud_pass;
+        }
+
         void frame_presented(bool log_passes) {
+            HookTraits<game::DlaaHook>::end_native_capture();
             if (!log_passes) {
                 return;
             }
@@ -161,15 +220,14 @@ namespace hooks {
                              reinterpret_cast<void *>(&detour_pass))) {
             log::get()->warn("FrameGeneration: failed to hook render passes; no HUD-less picture");
         }
-        // Depth and motion vectors come from the DLAA hook's TXAA resolve; with
-        // DLAA off it only passes them on.
+        // Share depth and motion capture even when no DLSS mode is selected.
         if (!registry().installed<game::DlaaHook>() &&
             !HookTraits<game::DlaaHook>::install(addrs)) {
-            log::get()->error("FrameGeneration: no TXAA resolve hook, so no depth or motion");
+            log::get()->error("FrameGeneration: no depth or motion capture available");
             return false;
         }
-        log::get()->info(
-            "FrameGeneration: Reflex runs at frame start; needs TXAA selected in the game");
+        if (early::flip_model_state().frame_generation == early::FrameGeneration::dlss)
+            log::get()->info("FrameGeneration: Reflex runs at frame start; needs TXAA selected in the game");
         return true;
     }
 } // namespace hooks

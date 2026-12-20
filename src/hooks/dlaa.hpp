@@ -129,6 +129,7 @@ namespace hooks {
             return cfg.mode.get() != DlssMode::off;
         }
 
+        static void end_native_capture();
         static auto install(const Addrs &addrs) -> bool;
     };
 } // namespace hooks

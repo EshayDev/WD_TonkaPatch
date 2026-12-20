@@ -34,7 +34,8 @@ namespace streamline_fg {
     };
 
     // Loads sl.interposer.dll and starts Streamline. Before D3D12CreateDevice.
-    auto start() -> bool;
+    auto start(bool reflex_only) -> bool;
+    void detach();
     // Hands the device to Streamline and checks DLSS-G, Reflex and PCL run on it.
     auto attach(ID3D12Device *device) -> bool;
     // Swaps a DXGI factory for Streamline's, whose swap chains generate frames.
@@ -45,8 +46,7 @@ namespace streamline_fg {
     // ---- the game's main thread, around handing the simulated frame to the
     // renderer. after_kick() starts the next frame: Reflex sleeps in it.
     void before_kick();
-    // Then, while frames are generated, holds the game to base_fps_cap (0 = none).
-    void after_kick(float base_fps_cap);
+    auto after_kick() -> bool;
 
     // ---- the game's Present: the id of the frame being presented.
     auto take_frame() -> std::uint32_t;

@@ -47,6 +47,7 @@ namespace game {
         // The first construction is the unscaled FireUi camera (+2000 copy).
         std::optional<std::uintptr_t> scene_camera_build;
         std::optional<std::uintptr_t> output_scaling;
+        std::optional<std::uintptr_t> execute_resolve;
         std::optional<std::uintptr_t> msaa_mode, resolve_stage, resolve_job, txaa_params;
         // CDriverGame update: JNZ past the automatic pause-menu request after
         // comparing the window-active byte at +1C1h with zero (bpl).
@@ -131,6 +132,9 @@ namespace game {
     };
 
     inline constexpr auto scan_entries = std::to_array<ScanEntry>({
+        {.name  = "EXECUTE_RESOLVE",
+         .field = &Addresses::execute_resolve,
+         .bytes = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B F9 48 8B 0D ? ? ? ? 49 8B E9"},
         {.name  = "OUTPUT_SCALING",
          .field = &Addresses::output_scaling,
          .bytes = "4D 8B 5D 18 F3 41 0F 10 43 5C 0F 2F C6 0F 86 9B 00 00 00 8B 85 80 00 00 00"},

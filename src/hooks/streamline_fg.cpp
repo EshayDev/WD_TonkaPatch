@@ -8,6 +8,7 @@
 #include <cmath>
 #include <d3d12.h>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -44,6 +45,7 @@ namespace streamline_fg {
             HMODULE         module   = nullptr;
             Api             api;
             bool            started  = false;
+            std::span<const sl::Feature> features;
             std::atomic<bool> attached {false};
             bool            on       = false; // DLSSGMode::eOn set
             bool            had_inputs = false; // last frame, for history resets
@@ -351,59 +353,20 @@ namespace streamline_fg {
             return true;
         }
 
-        auto now_ms() -> double {
-            LARGE_INTEGER t {};
-            LARGE_INTEGER f {};
-            QueryPerformanceCounter(&t);
-            QueryPerformanceFrequency(&f);
-            return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
-        }
-
-        // Holds the calling (main) thread to an even rhythm. A late frame starts
-        // a new rhythm instead of being caught up on: bunched frames would push
-        // the doubled output into V-Sync.
-        void hold_to(float fps) {
-            static double next = 0.0;
-            if (!(fps > 1.0F)) {
-                next = 0.0;
-                return;
-            }
-            const double t0     = now_ms();
-            const double period = 1000.0 / static_cast<double>(fps);
-            if (t0 >= next) {
-                next = t0 + period;
-                return;
-            }
-            static HANDLE timer = CreateWaitableTimerExW(nullptr,
-                                                         nullptr,
-                                                         CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                                         TIMER_ALL_ACCESS);
-            const double left = std::min(next - t0, period);
-            const double end  = t0 + left;
-            if (timer != nullptr && left > 1.5) {
-                LARGE_INTEGER due {};
-                due.QuadPart = -static_cast<LONGLONG>((left - 1.0) * 10000.0);
-                if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE) != FALSE) {
-                    WaitForSingleObject(timer, 100);
-                }
-            }
-            while (now_ms() < end) {
-                YieldProcessor();
-            }
-            next = end + period;
-        }
     } // namespace
 
-    auto start() -> bool {
+    auto start(bool reflex_only) -> bool {
         auto &s = state();
         if (s.started) {
-            return true;
+            return reflex_only == (s.features.size() < kFeatures.size());
         }
+        // FSR owns its swap chain. Only load the latency features in this mode.
+        s.features = std::span(kFeatures).subspan(reflex_only ? 1 : 0);
         s.dir                   = folder();
         const std::wstring path = s.dir + L"\\sl.interposer.dll";
         s.module = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         if (s.module == nullptr) {
-            log::get()->error("Streamline: could not load {} ({}); frame generation off",
+            log::get()->error("Streamline: could not load {} ({})",
                               narrow(path),
                               GetLastError());
             return false;
@@ -428,8 +391,8 @@ namespace streamline_fg {
         pref.logMessageCallback = log_from_streamline;
         pref.pathsToPlugins     = paths;
         pref.numPathsToPlugins  = 1;
-        pref.featuresToLoad     = kFeatures.data();
-        pref.numFeaturesToLoad  = static_cast<uint32_t>(kFeatures.size());
+        pref.featuresToLoad     = s.features.data();
+        pref.numFeaturesToLoad  = static_cast<uint32_t>(s.features.size());
         // Only the plugins in our folder: no downloaded ones.
         pref.flags = sl::PreferenceFlags::eDisableCLStateTracking |
                      sl::PreferenceFlags::eUseManualHooking |
@@ -439,7 +402,7 @@ namespace streamline_fg {
         pref.projectId     = kProjectId;
         pref.renderAPI     = sl::RenderAPI::eD3D12;
         if (const sl::Result r = a.init(pref, sl::kSDKVersion); r != sl::Result::eOk) {
-            log::get()->error("Streamline: slInit failed ({}); frame generation off",
+            log::get()->error("Streamline: slInit failed ({})",
                               static_cast<int>(r));
             return false;
         }
@@ -461,10 +424,10 @@ namespace streamline_fg {
         sl::AdapterInfo adapter {};
         adapter.deviceLUID            = reinterpret_cast<uint8_t *>(&luid); // NOLINT
         adapter.deviceLUIDSizeInBytes = sizeof(luid);
-        for (const sl::Feature f : kFeatures) {
+        for (const sl::Feature f : s.features) {
             if (const sl::Result r = s.api.is_feature_supported(f, adapter);
                 r != sl::Result::eOk) {
-                log::get()->warn("Streamline: feature {} not supported ({}); frame generation off",
+                log::get()->warn("Streamline: feature {} not supported ({})",
                                  static_cast<std::uint32_t>(f),
                                  static_cast<int>(r));
                 return false;
@@ -473,12 +436,13 @@ namespace streamline_fg {
         sl::ReflexOptions reflex {};
         reflex.mode = sl::ReflexMode::eLowLatency;
         if (const sl::Result r = slReflexSetOptions(reflex); r != sl::Result::eOk) {
-            log::get()->error("Streamline: slReflexSetOptions failed ({}); frame generation off",
+            log::get()->error("Streamline: slReflexSetOptions failed ({})",
                               static_cast<int>(r));
             return false;
         }
         s.attached = true;
-        log::get()->info("Streamline: DLSS Frame Generation and Reflex available");
+        log::get()->info("Streamline: Reflex enabled with {} Frame Generation",
+                         s.features.size() == kFeatures.size() ? "DLSS" : "FSR");
         return true;
     }
 
@@ -494,9 +458,14 @@ namespace streamline_fg {
         return true;
     }
 
+    void detach() {
+        state().attached = false;
+        g_simulating.store(0);
+        g_rendering.store(0);
+    }
+
     auto active() -> bool {
-        const auto &s = state();
-        return s.started && s.attached;
+        return state().attached.load();
     }
 
     void before_kick() {
@@ -510,17 +479,21 @@ namespace streamline_fg {
         }
     }
 
-    void after_kick(float base_fps_cap) {
+    auto after_kick() -> bool {
         if (!active()) {
-            return;
+            return false;
         }
         const std::uint32_t id = new_frame();
         if (auto *token = token_of(id); token != nullptr) {
-            slReflexSleep(*token);
+            const auto result = slReflexSleep(*token);
+            static std::once_flag first_sleep;
+            std::call_once(first_sleep, [result] {
+                log::get()->info("Streamline: first Reflex sleep result {}", static_cast<int>(result));
+            });
         }
-        hold_to(g_generating.load() ? base_fps_cap : 0.0F);
         marker(sl::PCLMarker::eSimulationStart, id);
         g_simulating.store(id);
+        return g_generating.load();
     }
 
     auto take_frame() -> std::uint32_t {
