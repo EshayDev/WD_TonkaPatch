@@ -26,8 +26,10 @@ namespace streamline_fg {
         ID3D12Resource *depth   = nullptr; // R32_FLOAT
         ID3D12Resource *motion  = nullptr; // R16G16_FLOAT, pixels, previous - current
         ID3D12Resource *hudless = nullptr; // optional
-        std::uint32_t   width   = 0;
+        std::uint32_t   width         = 0;       // depth and motion: the render size
         std::uint32_t   height  = 0;
+        std::uint32_t   output_width  = 0; // hudless: the display size
+        std::uint32_t   output_height = 0;
         Camera          camera;
     };
 

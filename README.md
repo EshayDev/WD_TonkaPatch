@@ -6,7 +6,7 @@
 - Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
 - Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
-- Replace TXAA with NVIDIA DLAA.
+- Add NVIDIA DLSS support for upscaling or DLAA for native-resolution anti-aliasing.
 - Enable NVIDIA DLSS Frame Generation on supported RTX GPUs.
 - Adjust HBAO+ intensity.
 - Correct ultrawide FOV and related HUD positioning.

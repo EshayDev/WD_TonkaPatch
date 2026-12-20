@@ -332,6 +332,7 @@ namespace streamline_fg {
             sl::Resource motion {sl::ResourceType::eTex2d, in.motion, nullptr, nullptr, kState};
             sl::Resource hudless {sl::ResourceType::eTex2d, in.hudless, nullptr, nullptr, kState};
             const sl::Extent extent {0, 0, in.width, in.height};
+            const sl::Extent output {0, 0, in.output_width, in.output_height};
             constexpr auto   kLife = sl::ResourceLifecycle::eValidUntilPresent;
             const std::array tags {
                 sl::ResourceTag {&depth, sl::kBufferTypeDepth, kLife, &extent},
@@ -339,7 +340,7 @@ namespace streamline_fg {
                 sl::ResourceTag {in.hudless != nullptr ? &hudless : nullptr,
                                  sl::kBufferTypeHUDLessColor,
                                  kLife,
-                                 &extent},
+                                 &output},
             };
             if (const sl::Result r = s.api.set_tag_for_frame(
                     token, kViewport, tags.data(), static_cast<uint32_t>(tags.size()), nullptr);

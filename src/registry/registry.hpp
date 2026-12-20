@@ -101,7 +101,9 @@ namespace hooks {
             state<Tag>().config.load_all(ini);
 
             bool on = true;
-            if (!T::section.empty()) {
+            if constexpr (requires { T::enabled_from_config(state<Tag>().config); }) {
+                on = T::enabled_from_config(state<Tag>().config);
+            } else if (!T::section.empty()) {
                 const auto sec = ini.get(std::string(T::section));
                 const auto key = std::string(detail::enabled_key<Tag>());
                 on             = sec.has(key) ? default_parser<bool> {}(sec.get(key))

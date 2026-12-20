@@ -14,8 +14,8 @@
 #include "registry/hook_traits.hpp"
 #include "registry/ini_field.hpp"
 
-// Replaces the game's TXAA resolve with NVIDIA DLSS in DLAA mode (port of the
-// ACS_TonkaPatch hook), with scene camera jitter and object motion vectors.
+// Replaces the game's TXAA resolve with NVIDIA DLAA or DLSS Super Resolution,
+// with scene camera jitter and object motion vectors.
 // Select TXAA 2x or 4x in the game; NoMsaa renders the scene single-sampled.
 // If DLSS cannot run, the original TXAA resolve is used instead.
 namespace game {
@@ -23,6 +23,24 @@ namespace game {
 } // namespace game
 
 namespace hooks {
+    enum class DlssMode { off, native, quality, balanced, performance, ultra_performance };
+    struct dlss_mode_parser {
+        static auto operator()(const std::string &value) -> DlssMode {
+            const auto s = detail::trim(value);
+            if (detail::ascii_iequal(s, "DLAA"))
+                return DlssMode::native;
+            if (detail::ascii_iequal(s, "Quality"))
+                return DlssMode::quality;
+            if (detail::ascii_iequal(s, "Balanced"))
+                return DlssMode::balanced;
+            if (detail::ascii_iequal(s, "Performance"))
+                return DlssMode::performance;
+            if (detail::ascii_iequal(s, "Ultra Performance"))
+                return DlssMode::ultra_performance;
+            return DlssMode::off;
+        }
+    };
+
     // DLSS render preset: a letter (J, K, ...) or the NGX enum value; 0 lets DLSS choose.
     struct dlss_preset_parser {
         static auto operator()(const std::string &s) -> int {
@@ -53,15 +71,15 @@ namespace hooks {
         using Addrs        = game::Addresses;
         using PatternField = std::optional<std::uintptr_t> Addrs::*;
 
-        static constexpr std::string_view name               = "DLAA";
-        static constexpr std::string_view section            = "DLAA";
-        static constexpr bool             enabled_by_default = true;
+        static constexpr std::string_view name    = "DLSS";
+        static constexpr std::string_view section = "DLSS";
 
         // The resolve hooks exports of the unprotected TXAA DLL; the camera
         // hook for sub-pixel jitter is optional (without it DLAA runs unjittered).
         static constexpr auto required_patterns = std::array<PatternField, 0> {};
         static constexpr auto optional_patterns =
-            std::array<PatternField, 7> {&Addrs::camera_projection_built,
+            std::array<PatternField, 8> {&Addrs::output_scaling,
+                                         &Addrs::camera_projection_built,
                                          &Addrs::scene_camera_setup,
                                          &Addrs::scene_camera_build,
                                          &Addrs::msaa_mode,
@@ -70,30 +88,32 @@ namespace hooks {
                                          &Addrs::txaa_params};
 
         struct Config : config_base<Config> {
+            ini_field<DlssMode, dlss_mode_parser> mode {section, "Mode", DlssMode::off};
             // DLSS render preset letter: K (transformer, default) or J.
-            ini_field<int, dlss_preset_parser> preset {"DLAA", "Preset", 11};
+            ini_field<int, dlss_preset_parser> preset {section, "Preset", 11};
             // Reversed depth buffer (near = 1): Auto reads it from the camera matrix.
-            ini_field<int, auto_bool_parser> depth_inverted {"DLAA", "DepthInverted", -1};
+            ini_field<int, auto_bool_parser> depth_inverted {section, "DepthInverted", -1};
             // Depth to NDC z for the camera matrices TXAA is given: z = d * scale + bias.
-            ini_field<float> depth_scale {"DLAA", "DepthScale", 1.0F};
-            ini_field<float> depth_bias {"DLAA", "DepthBias", 0.0F};
+            ini_field<float> depth_scale {section, "DepthScale", 1.0F};
+            ini_field<float> depth_bias {section, "DepthBias", 0.0F};
 
             // Sub-pixel camera jitter (Halton 2,3), so DLAA can resolve detail
             // smaller than a pixel.
-            ini_field<bool> jitter {"DLAA", "Jitter", true};
+            ini_field<bool> jitter {section, "Jitter", true};
             // Length of the jitter sequence; DLSS wants at least 8 for DLAA.
-            ini_field<int> jitter_phases {"DLAA", "JitterPhases", 16};
+            ini_field<int> jitter_phases {section, "JitterPhases", 16};
             // Jitter size in pixels (1.0 = the whole pixel).
-            ini_field<float> jitter_scale {"DLAA", "JitterScale", 1.0F};
+            ini_field<float> jitter_scale {section, "JitterScale", 1.0F};
 
-            ini_field<bool> no_msaa {"DLAA", "NoMsaa", true};
+            ini_field<bool> no_msaa {section, "NoMsaa", true};
             // Motion vectors for moving objects from the game's velocity
             // G-buffer target; camera motion only when off.
-            ini_field<bool> object_motion {"DLAA", "ObjectMotion", true};
+            ini_field<bool> object_motion {section, "ObjectMotion", true};
             // F9 dumps the velocity target and motion inputs (diagnostic).
-            ini_field<bool>              velocity_dump {"DLAA", "VelocityDump", false};
-            static constexpr std::size_t field_count = 10;
-            static constexpr auto        field_ptrs  = std::tuple {&Config::preset,
+            ini_field<bool>              velocity_dump {section, "VelocityDump", false};
+            static constexpr std::size_t field_count = 11;
+            static constexpr auto        field_ptrs  = std::tuple {&Config::mode,
+                                                                   &Config::preset,
                                                                    &Config::depth_inverted,
                                                                    &Config::depth_scale,
                                                                    &Config::depth_bias,
@@ -104,6 +124,10 @@ namespace hooks {
                                                                    &Config::object_motion,
                                                                    &Config::velocity_dump};
         };
+
+        static auto enabled_from_config(const Config &cfg) -> bool {
+            return cfg.mode.get() != DlssMode::off;
+        }
 
         static auto install(const Addrs &addrs) -> bool;
     };

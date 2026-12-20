@@ -22,7 +22,7 @@ namespace game {
 namespace hooks {
     struct hbao_intensity_parser {
         static auto operator()(const std::string &value) -> float {
-            return std::clamp(detail::parse_finite(value).value_or(2.0f), 0.0f, 4.0f);
+            return std::clamp(detail::parse_finite(value).value_or(1.0f), 0.0f, 4.0f);
         }
     };
 
@@ -39,7 +39,7 @@ namespace hooks {
 
         struct Config : config_base<Config> {
             ini_field<float, hbao_intensity_parser> intensity {
-                "HBAO+ Intensity", "Intensity", 2.0f};
+                "HBAO+ Intensity", "Intensity", 1.0f};
             static constexpr std::size_t field_count = 1;
             static constexpr auto        field_ptrs  = std::tuple {&Config::intensity};
         };

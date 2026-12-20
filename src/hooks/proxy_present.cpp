@@ -79,6 +79,9 @@ namespace proxy_present {
             Shared depth;
             Shared motion;
             Shared hudless;
+            // Of depth and motion: the render size, below the display's with DLSS.
+            UINT width  = 0;
+            UINT height = 0;
             // Filled since the last Present; guarded by State::mutex.
             bool                  has_inputs  = false;
             bool                  has_hudless = false;
@@ -223,7 +226,8 @@ namespace proxy_present {
             return s.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0U;
         }
 
-        auto create_shared(State &s, DXGI_FORMAT format, Shared &out) -> bool {
+        auto create_shared(State &s, DXGI_FORMAT format, UINT width, UINT height, Shared &out)
+            -> bool {
             const D3D12_HEAP_PROPERTIES heap {D3D12_HEAP_TYPE_DEFAULT,
                                               D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
                                               D3D12_MEMORY_POOL_UNKNOWN,
@@ -231,8 +235,8 @@ namespace proxy_present {
                                               0};
             D3D12_RESOURCE_DESC desc {};
             desc.Dimension        = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-            desc.Width            = s.width;
-            desc.Height           = s.height;
+            desc.Width            = width;
+            desc.Height           = height;
             desc.DepthOrArraySize = 1;
             desc.MipLevels        = 1;
             desc.Format           = format;
@@ -263,6 +267,37 @@ namespace proxy_present {
             return !failed(hr, "OpenSharedResource1");
         }
 
+        // The slot's depth and motion at the render size. Keeps the old ones on failure.
+        auto create_inputs(State &s, Slot &slot, UINT width, UINT height) -> bool {
+            Shared depth;
+            Shared motion;
+            if (!create_shared(s, DXGI_FORMAT_R32_FLOAT, width, height, depth) ||
+                !create_shared(s, DXGI_FORMAT_R16G16_FLOAT, width, height, motion)) {
+                return false;
+            }
+            slot.depth  = std::move(depth);
+            slot.motion = std::move(motion);
+            slot.width  = width;
+            slot.height = height;
+            return true;
+        }
+
+        // Whether a scene of this size can fill the display: its own size, or a
+        // smaller one of the same shape (give or take DLSS's rounding). Others
+        // are side views.
+        auto fits_display(const State &s, UINT width, UINT height) -> bool {
+            if (width == s.width && height == s.height) {
+                return true;
+            }
+            if (width == 0 || height == 0 || width > s.width || height > s.height) {
+                return false;
+            }
+            const auto a = static_cast<std::int64_t>(width) * s.height;
+            const auto b = static_cast<std::int64_t>(height) * s.width;
+            return (a > b ? a - b : b - a) <=
+                   2 * static_cast<std::int64_t>(std::max(s.width, s.height));
+        }
+
         auto create_sized(State &s) -> bool {
             for (UINT i = 0; i < kBuffers; ++i) {
                 if (failed(s.chain->GetBuffer(i, IID_PPV_ARGS(&s.backbuffers.at(i))),
@@ -271,10 +306,9 @@ namespace proxy_present {
                 }
             }
             for (auto &slot : s.slots) {
-                if (!create_shared(s, s.format, slot.color) ||
-                    !create_shared(s, s.format, slot.hudless) ||
-                    !create_shared(s, DXGI_FORMAT_R32_FLOAT, slot.depth) ||
-                    !create_shared(s, DXGI_FORMAT_R16G16_FLOAT, slot.motion)) {
+                if (!create_shared(s, s.format, s.width, s.height, slot.color) ||
+                    !create_shared(s, s.format, s.width, s.height, slot.hudless) ||
+                    !create_inputs(s, slot, s.width, s.height)) {
                     return false;
                 }
             }
@@ -594,8 +628,10 @@ namespace proxy_present {
             in.depth   = slot.depth.tex12.Get();
             in.motion  = slot.motion.tex12.Get();
             in.hudless = f.has_hudless ? slot.hudless.tex12.Get() : nullptr;
-            in.width   = s.width;
-            in.height  = s.height;
+            in.width         = slot.width;
+            in.height        = slot.height;
+            in.output_width  = s.width;
+            in.output_height = s.height;
             in.camera  = f.camera;
             streamline_fg::prepare(f.id, f.has_inputs ? &in : nullptr, f.generate);
 
@@ -915,10 +951,22 @@ namespace proxy_present {
         }
         auto                  &s = state();
         const std::scoped_lock lock(s.mutex);
-        if (!s.ready || s.broken || width != s.width || height != s.height) {
+        if (!s.ready || s.broken || !fits_display(s, width, height)) {
             return;
         }
         Slot &slot = open_slot(s);
+        if (slot.width != width || slot.height != height) {
+            // First use at this render size. Never free textures D3D12 may
+            // still read: open_slot's wait can time out.
+            std::uint64_t busy = 0;
+            {
+                const std::scoped_lock q(s.qmutex);
+                busy = s.slot_busy.at(s.current);
+            }
+            if (s.fence->GetCompletedValue() < busy || !create_inputs(s, slot, width, height)) {
+                return;
+            }
+        }
         ctx->CopyResource(slot.depth.tex11.Get(), depth);
         ctx->CopyResource(slot.motion.tex11.Get(), motion);
         slot.camera     = camera;
