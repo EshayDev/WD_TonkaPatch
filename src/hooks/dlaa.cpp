@@ -778,8 +778,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             return true;
         }
 
-        // NGX is set up on first use by DLSS.
+        // Device-only setup. No scene camera, render size or depth convention needed.
         auto init_ngx(ID3D11Device *device) -> bool {
+            const auto start = GetTickCount64();
             // NGX looks for nvngx_dlss.dll in the game folder and then in the
             // folder this ASI was loaded from, where the release ships it.
             static const std::wstring plugin_dir =
@@ -837,7 +838,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     ngx_str(static_cast<NVSDK_NGX_Result>(init_result))));
             }
             g_dev.ngx_available = true;
-            log::get()->info("DLAA: NGX ready, DLSS available");
+            log::get()->info("DLAA: NGX ready, DLSS available ({} ms)", GetTickCount64() - start);
             return true;
         }
 
@@ -964,9 +965,6 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         auto ensure_feature(ID3D11DeviceContext *ctx, int preset, bool depth_inverted) -> bool {
-            if (!g_dev.ngx_init && !init_ngx(g_dev.device.Get())) {
-                return false;
-            }
             if (!g_dev.ngx_available)
                 return fail("DLSS is unavailable on this device");
             if (g_feature.handle != nullptr && g_feature.preset == preset &&
@@ -1682,11 +1680,15 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             original(ctx, count, args...);
         }
 
+        auto ensure_draw_shaders() -> bool {
+            return (g_dev.cs_color || compile("cs_color", g_dev.cs_color)) &&
+                   (g_dev.cs_composite || compile("cs_composite", g_dev.cs_composite));
+        }
+
         auto install_draws(ID3D11DeviceContext *ctx) -> bool {
             if (g_draws[0])
                 return true;
-            if (!compile("cs_color", g_dev.cs_color) ||
-                !compile("cs_composite", g_dev.cs_composite))
+            if (!ensure_draw_shaders())
                 return false;
             auto **vt = *reinterpret_cast<void ***>(ctx);
             // DrawIndexed, Draw, DrawIndexedInstanced, DrawInstanced.
@@ -1815,6 +1817,16 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 }
                 return false;
             }
+            // The first full-size resolve usually belongs to the startup menu.
+            // Pay the driver startup cost here, before waiting for a world camera.
+            // Keep DLSS feature creation and temporal history tied to real scene inputs.
+            if (!inputs_only && g_method == Upscaler::dlss && !g_dev.ngx_init) {
+                StateScope scope(ctx);
+                if (!init_ngx(device.Get())) {
+                    g_ngx_failed.store(true);
+                    return false;
+                }
+            }
             const bool upscale = !inputs_only && g_mode.factor > 1;
             const auto display = g_display.load();
             const UINT tw      = upscale ? static_cast<UINT>(display >> 32) : w;
@@ -1826,6 +1838,8 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 const bool scaled = std::abs(float(w) - float(tw) / g_mode.factor) <= 2 &&
                                     std::abs(float(h) - float(th) / g_mode.factor) <= 2;
                 if (!scaled && (w != tw || h != th))
+                    return false;
+                if (!ensure_draw_shaders())
                     return false;
                 const bool active = far_depth(mvp_current) >= 0;
                 // Loading can alternate between a perspective and an identity
@@ -1847,6 +1861,20 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                     if (!active && !g_described) {
                         log::get()->info("Upscaling: native menu {}x{}", w, h);
                         g_described = true;
+                        if (d3d12_sr() && !scaled) {
+                            // Scaled colour is LDR. Allow for viewport rounding;
+                            // both providers recheck the actual depth mode and size.
+                            fsr_sr::Frame sizes {};
+                            const bool xess = g_method == Upscaler::xess;
+                            const UINT margin = xess ? 0 : 2;
+                            sizes.width = static_cast<UINT>(float(tw) / g_mode.factor) + margin;
+                            sizes.height = static_cast<UINT>(float(th) / g_mode.factor) + margin;
+                            sizes.output_width = tw;
+                            sizes.output_height = th;
+                            sizes.hdr = false;
+                            sizes.inverted = hooks::registry().config<Tag>().depth_inverted.get() == 1;
+                            fsr_sr::warmup(ctx, sizes, xess ? xess_sr::ensure_context : nullptr);
+                        }
                     }
                     return false;
                 }

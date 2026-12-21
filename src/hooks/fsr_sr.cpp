@@ -45,6 +45,8 @@ namespace fsr_sr {
             bool                                          hdr      = false;
             ffxFunctions                                  api {};
             ffxContext                                    effect = nullptr;
+            unsigned                                      max_width {}, max_height {};
+            unsigned                                      output_width {}, output_height {};
             Clock::time_point                             previous {};
         };
 
@@ -168,9 +170,15 @@ namespace fsr_sr {
             if (changed) {
                 if (!retire(s.submitted))
                     return false;
-                if (s.effect)
+                // First use also creates all four shared textures. Keep the
+                // warmed context if the real scene fits its render bounds.
+                if (s.effect && (s.submitted || backend || s.inverted != in.inverted ||
+                                 s.hdr != in.hdr || desc[0].Width > s.max_width ||
+                                 desc[0].Height > s.max_height || desc[3].Width != s.output_width ||
+                                 desc[3].Height != s.output_height)) {
                     s.api.DestroyContext(&s.effect, nullptr);
-                s.effect   = nullptr;
+                    s.effect = nullptr;
+                }
                 s.backend  = backend;
                 s.inverted = in.inverted;
                 s.hdr      = in.hdr;
@@ -226,7 +234,7 @@ namespace fsr_sr {
             desc.maxRenderSize  = {f.width, f.height};
             desc.maxUpscaleSize = {f.output_width, f.output_height};
             desc.flags          = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE;
-            if (s.hdr)
+            if (f.hdr)
                 desc.flags |= FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE;
             if (f.inverted)
                 desc.flags |= FFX_UPSCALE_ENABLE_DEPTH_INVERTED;
@@ -235,13 +243,17 @@ namespace fsr_sr {
                 log::get()->error("FSR SR: context creation failed ({})", result);
                 return false;
             }
-            log::get()->info("FSR SR: {}x{} -> {}x{}, inverted {}, HDR {}",
+            s.max_width = f.width;
+            s.max_height = f.height;
+            s.output_width = f.output_width;
+            s.output_height = f.output_height;
+            log::get()->info("FSR SR: max {}x{} -> {}x{}, inverted {}, HDR {}",
                              f.width,
                              f.height,
                              f.output_width,
                              f.output_height,
                              f.inverted,
-                             s.hdr);
+                             f.hdr);
             return true;
         }
 
@@ -328,6 +340,24 @@ namespace fsr_sr {
         if (s.effect)
             s.api.DestroyContext(&s.effect, nullptr);
         s = {};
+    }
+
+    void warmup(ID3D11DeviceContext *ctx, Frame sizes, Record init) {
+        if (s.context)
+            return;
+        const auto start = Clock::now();
+        if (initialize(ctx)) {
+            sizes.device = s.device.Get();
+            s.inverted = sizes.inverted;
+            s.hdr = sizes.hdr;
+            if (init ? init(sizes) : create_effect(sizes)) {
+                const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start);
+                log::get()->info("DX12 SR: menu warmup complete ({} ms)", ms.count());
+                return;
+            }
+        }
+        shutdown();
+        log::get()->warn("DX12 SR: menu warmup failed, retrying with scene inputs");
     }
 
     auto evaluate(ID3D11DeviceContext *ctx, const Inputs &in, Record record) -> bool {

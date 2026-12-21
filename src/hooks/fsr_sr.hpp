@@ -27,6 +27,8 @@ namespace fsr_sr {
     };
 
     using Record = bool (*)(const Frame &);
+    // Create only the bridge and provider context. No textures or GPU work yet.
+    void warmup(ID3D11DeviceContext *context, Frame sizes, Record init);
     // Immediate context only. A null callback selects FidelityFX Super Resolution.
     auto evaluate(ID3D11DeviceContext *context, const Inputs &inputs, Record record = nullptr)
         -> bool;

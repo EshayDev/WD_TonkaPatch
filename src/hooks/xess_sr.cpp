@@ -75,6 +75,7 @@ namespace xess_sr {
         xess_context_handle_t context {};
         Config                active {};
         bool                  failed = false;
+        bool                  first_dispatch = true;
 
         auto api() -> const Api & {
             static const Api functions = load();
@@ -97,9 +98,10 @@ namespace xess_sr {
         context = nullptr;
         active  = {};
         failed  = false;
+        first_dispatch = true;
     }
 
-    auto record(const fsr_sr::Frame &f) -> bool {
+    auto ensure_context(const fsr_sr::Frame &f) -> bool {
         unsigned flags = f.hdr ? XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE
                                : XESS_INIT_FLAG_LDR_INPUT_COLOR;
         if (f.inverted)
@@ -113,21 +115,24 @@ namespace xess_sr {
             return false;
 
         const auto &sdk   = api();
-        const bool  first = !context;
-        if (first) {
+        if (!context) {
             if (!sdk.create || !sdk.init || !sdk.execute || !sdk.destroy) {
                 log::get()->error("XeSS SR: libxess.dll unavailable or missing exports");
                 failed = true;
                 return false;
             }
-            if (!check(sdk.create(f.device, &context), "context creation"))
+            if (!check(sdk.create(f.device, &context), "context creation")) {
+                shutdown();
                 return false;
+            }
             xess_d3d12_init_params_t init {};
             init.outputResolution = {config.width, config.height};
             init.qualitySetting   = config.quality;
             init.initFlags        = config.flags;
-            if (!check(sdk.init(context, &init), "initialization"))
+            if (!check(sdk.init(context, &init), "initialization")) {
+                shutdown();
                 return false;
+            }
             log::get()->info("XeSS SR: {}x{} -> {}x{}, preset {}, flags {}",
                              f.width,
                              f.height,
@@ -137,6 +142,12 @@ namespace xess_sr {
                              config.flags);
         }
 
+        return true;
+    }
+
+    auto record(const fsr_sr::Frame &f) -> bool {
+        if (!ensure_context(f))
+            return false;
         xess_d3d12_execute_params_t params {};
         params.pColorTexture    = f.color;
         params.pVelocityTexture = f.motion;
@@ -147,7 +158,8 @@ namespace xess_sr {
         params.jitterOffsetX    = f.jitter_x;
         params.jitterOffsetY    = f.jitter_y;
         params.exposureScale    = 1.0F;
-        params.resetHistory     = first || f.reset;
-        return check(sdk.execute(context, f.list, &params), "execution");
+        params.resetHistory     = first_dispatch || f.reset;
+        first_dispatch = false;
+        return check(api().execute(context, f.list, &params), "execution");
     }
 } // namespace xess_sr
