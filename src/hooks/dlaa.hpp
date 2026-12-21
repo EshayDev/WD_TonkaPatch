@@ -102,7 +102,8 @@ namespace hooks {
         // hook for sub-pixel jitter is optional (without it DLAA runs unjittered).
         static constexpr auto required_patterns = std::array<PatternField, 0> {};
         static constexpr auto optional_patterns =
-            std::array<PatternField, 9> {&Addrs::execute_resolve,
+            std::array<PatternField, 10> {&Addrs::velocity_gate,
+                                         &Addrs::execute_resolve,
                                          &Addrs::output_scaling,
                                          &Addrs::camera_projection_built,
                                          &Addrs::scene_camera_setup,

@@ -335,15 +335,35 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             return std::format("0x{:08X}", static_cast<std::uint32_t>(hr));
         }
 
-        // ---- Velocity G-buffer probe (diagnostic) -------------------------
-        // With TXAA selected (settings+3408 == 3) the renderer adds a fourth
-        // G-buffer target, engine format 29, resource key 0x377F6575, stored
+        // Velocity is the fourth G-buffer target (format 29, key 0x377F6575),
         // at frame+280 (sub_7FFBFDE8A3E0 near 0x7FFBFDE8BCD9). Motion blur
         // (VELOCITY_FROM_GBUFFER) and DeferredFXAntialias read it. frame+40
         // is TXAA's depth; both are engine handles: *handle = texture object,
         // whose +24 is its SRV (see sub_7FFBFDE172C0).
         std::atomic<void *> g_velocity_handle {nullptr};
         std::atomic<void *> g_depth_handle {nullptr};
+        mem::MidHook        g_velocity_gate;
+
+        auto wants_scene_resolve(Selection selection, bool changing) -> bool {
+            return selection.method != Upscaler::off && (!g_failed.load() || changing);
+        }
+
+        struct VelocityGate {
+            static constexpr std::string_view name = "VelocityGate";
+            static void operator()(mem::Registers &r) {
+                // Motion blur and other native users already branch to the true store.
+                // The final TXAA comparison feeds MOV local,0; JNE skip; MOV local,1.
+                // Set ZF for this decision only, so allocation and pass setup agree.
+                constexpr auto zero_flag = std::uintptr_t {1} << 6;
+                if ((r.rflags & zero_flag) || !hooks::registry().config<Tag>().object_motion.get())
+                    return;
+                const auto selection = g_requested.load();
+                if (wants_scene_resolve(selection, selection != g_applied.load()) ||
+                    proxy_present::wants_inputs())
+                    r.rflags |= zero_flag;
+            }
+        };
+
         bool                g_velocity_logged = false;
         std::uint32_t       g_vel_mode_logged = 0xFFFFFFFFU;
         bool                g_dump_key_down   = false;
@@ -2285,8 +2305,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
 
         auto no_msaa() -> bool {
             const auto selection = g_requested.load();
-            return g_no_msaa_ready && selection.method != Upscaler::off &&
-                   (!g_failed.load() || selection != g_applied.load()) &&
+            return g_no_msaa_ready && wants_scene_resolve(selection, selection != g_applied.load()) &&
                    hooks::registry().config<Tag>().no_msaa.get();
         }
 
@@ -2311,7 +2330,7 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         void detour_resolve_stage(std::uintptr_t *renderer, std::byte *frame) {
             const auto selection = g_requested.load();
             const bool changing = selection != g_applied.load();
-            const bool sr = selection.method != Upscaler::off && (!g_failed.load() || changing);
+            const bool sr = wants_scene_resolve(selection, changing);
             // Queue one inputs-only marker even when switching to Off without FG.
             if (changing || sr || proxy_present::wants_inputs()) {
                 g_velocity_handle.store(*reinterpret_cast<void **>(frame + 280),
@@ -2447,6 +2466,13 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             log::get()->error("Upscaling: standalone resolve unavailable, keeping native rendering");
             return false;
         }
+        if (addrs.velocity_gate) {
+            auto hook = mem::make_hook<VelocityGate>(*addrs.velocity_gate);
+            if (hook)
+                g_velocity_gate = std::move(*hook);
+        }
+        if (!g_velocity_gate)
+            log::get()->warn("Upscaling: velocity hook unavailable, using game motion settings");
         // All three are needed: setup also builds the FireUi camera, which
         // must stay unjittered. A missing hook leaves DLAA unjittered.
         const bool hbao_ready = hbao_jitter::install(&jitter_wanted);

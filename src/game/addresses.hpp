@@ -47,6 +47,7 @@ namespace game {
         // The first construction is the unscaled FireUi camera (+2000 copy).
         std::optional<std::uintptr_t> scene_camera_build;
         std::optional<std::uintptr_t> output_scaling;
+        std::optional<std::uintptr_t> velocity_gate;
         std::optional<std::uintptr_t> execute_resolve;
         std::optional<std::uintptr_t> msaa_mode, resolve_stage, resolve_job, txaa_params;
         // CDriverGame update: JNZ past the automatic pause-menu request after
@@ -132,6 +133,11 @@ namespace game {
     };
 
     inline constexpr auto scan_entries = std::to_array<ScanEntry>({
+        // After cmp [settings+0xD50], 3. Asia uses r9 instead of rax and a different local.
+        {.name   = "VELOCITY_GATE",
+         .field  = &Addresses::velocity_gate,
+         .offset = 7,
+         .bytes  = "83 ? 50 0D 00 00 03 C6 45 ? 00 75 04 C6 45 ? 01 0F B6"},
         {.name  = "EXECUTE_RESOLVE",
          .field = &Addresses::execute_resolve,
          .bytes = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B F9 48 8B 0D ? ? ? ? 49 8B E9"},
