@@ -82,6 +82,54 @@ function(configure_plugin target)
 endfunction()
 
 configure_plugin(${PROJECT_NAME})
+option(WD_DXR_LAB "Build the local native DLSS shadow diagnostic" OFF)
+if(WD_DXR_LAB)
+    find_program(DXR_DXC dxc REQUIRED)
+    set(DXR_SHADER "${GENERATED_DIR}/dxr_shader.h")
+    set(DXR_FILTER "${GENERATED_DIR}/dxr_filter.h")
+    add_custom_command(OUTPUT "${DXR_FILTER}"
+        COMMAND "${DXR_DXC}" -T cs_6_5 -E filterSun -Vn dxr_filter -Fh "${DXR_FILTER}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr.hlsl"
+        DEPENDS src/hooks/dxr.hlsl VERBATIM)
+    add_custom_command(OUTPUT "${DXR_SHADER}"
+        COMMAND "${DXR_DXC}" -T cs_6_5 -E main -Vn dxr_shader -Fh "${DXR_SHADER}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr.hlsl"
+        DEPENDS src/hooks/dxr.hlsl VERBATIM)
+    get_filename_component(DXR_SDK_BIN "${DXR_DXC}" DIRECTORY)
+    find_program(DXR_FXC fxc HINTS "${DXR_SDK_BIN}" REQUIRED)
+    set(DXR_VIEW "${GENERATED_DIR}/dxr_view.h")
+    add_custom_command(OUTPUT "${DXR_VIEW}"
+        COMMAND "${DXR_FXC}" /nologo /T cs_5_0 /E main /Vn dxr_view /Fh "${DXR_VIEW}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr_view.hlsl"
+        DEPENDS src/hooks/dxr_view.hlsl VERBATIM)
+    set(DXR_PACK "${GENERATED_DIR}/dxr_pack.h")
+    set(DXR_DEDUP "${GENERATED_DIR}/dxr_dedup.h")
+    add_custom_command(OUTPUT "${DXR_DEDUP}"
+        COMMAND "${DXR_FXC}" /nologo /T cs_5_0 /E packUnique /Vn dxr_dedup /Fh "${DXR_DEDUP}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr_view.hlsl"
+        DEPENDS src/hooks/dxr_view.hlsl VERBATIM)
+    set(DXR_VEHICLE "${GENERATED_DIR}/dxr_vehicle.h")
+    add_custom_command(OUTPUT "${DXR_PACK}"
+        COMMAND "${DXR_FXC}" /nologo /T cs_5_0 /E packVehicles /Vn dxr_pack /Fh "${DXR_PACK}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr_view.hlsl"
+        DEPENDS src/hooks/dxr_view.hlsl VERBATIM)
+    add_custom_command(OUTPUT "${DXR_VEHICLE}"
+        COMMAND "${DXR_DXC}" -T cs_6_5 -E buildVehicles -Vn dxr_vehicle -Fh "${DXR_VEHICLE}"
+                "${CMAKE_SOURCE_DIR}/src/hooks/dxr.hlsl"
+        DEPENDS src/hooks/dxr.hlsl VERBATIM)
+    target_sources(${PROJECT_NAME} PRIVATE "${DXR_SHADER}" "${DXR_FILTER}" "${DXR_VIEW}"
+                   "${DXR_PACK}" "${DXR_VEHICLE}" "${DXR_DEDUP}")
+    foreach(ALPHA 0 1)
+        set(CASTER_VS "${GENERATED_DIR}/dxr_rigid${ALPHA}.h")
+        add_custom_command(OUTPUT "${CASTER_VS}"
+            COMMAND "${DXR_FXC}" /nologo /T vs_5_0 /E main /D ALPHA=${ALPHA}
+                    /Vn dxr_rigid${ALPHA} /Fh "${CASTER_VS}" "${CMAKE_SOURCE_DIR}/src/hooks/dxr_rigid.hlsl"
+            DEPENDS src/hooks/dxr_rigid.hlsl VERBATIM)
+        target_sources(${PROJECT_NAME} PRIVATE "${CASTER_VS}")
+    endforeach()
+    target_link_libraries(${PROJECT_NAME} PRIVATE d3dcompiler)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE WD_DXR_LAB)
+endif()
 target_link_libraries(${PROJECT_NAME} PRIVATE
     safetyhook
     HookingPatterns

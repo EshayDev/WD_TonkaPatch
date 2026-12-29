@@ -20,6 +20,12 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/buffer_stats.hpp"
+#ifdef WD_DXR_LAB
+#include "hooks/dxr_lighting.hpp"
+#include "hooks/dxr_contact.hpp"
+#include "hooks/dxr_dynamic.hpp"
+#include "hooks/dxr_stream.hpp"
+#endif
 #include "hooks/hooks.hpp"
 
 namespace hooks {
@@ -116,7 +122,29 @@ namespace hooks {
                 // Hooks live until process exit. Avoid SafetyHook::call's mutex:
                 // holding it around driver work serializes otherwise independent
                 // worker threads and makes our profiler part of the bottleneck.
-                if (!registry().enabled<Tag>()) {
+                const bool enabled = registry().enabled<Tag>();
+#ifdef WD_DXR_LAB
+                if constexpr (K == PS || K == VS || K == InputLayout) {
+                    const auto start = enabled ? qpc() : 0;
+                    const auto hr = hook.unsafe_call<HRESULT>(dev, args...);
+                    if (enabled)
+                        record(K, qpc() - start);
+                    if (SUCCEEDED(hr)) {
+                        if constexpr (K == PS) {
+                            dxr_lab::identify(args...);
+                            dxr_lab::tagContact(args...);
+                            dxr_lab::tag_dynamic_ps(args...);
+                        } else if constexpr (K == VS) {
+                            dxr_lab::caster(args...);
+                            dxr_lab::tag_dynamic_vs(args...);
+                            dxr_lab::tag_stream(args...);
+                        } else
+                            dxr_lab::layout(args...);
+                    }
+                    return hr;
+                }
+#endif
+                if (!enabled) {
                     return hook.unsafe_call<HRESULT>(dev, args...);
                 }
                 const std::int64_t t0    = qpc();
@@ -269,6 +297,15 @@ namespace hooks {
 
     namespace frame_stats {
         void attach_device(ID3D11Device *dev) {
+#ifdef WD_DXR_LAB
+            if (dev && !registry().enabled<Tag>()) {
+                const std::scoped_lock lock(g_hook_mutex);
+                patch<CreateLayout>(dev, 11);
+                patch<CreateShader<VS>>(dev, 12);
+                patch<CreateShader<PS>>(dev, 15);
+                return;
+            }
+#endif
             if (dev == nullptr || !registry().enabled<Tag>()) {
                 return;
             }

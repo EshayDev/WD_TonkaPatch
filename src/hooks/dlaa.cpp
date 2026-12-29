@@ -18,6 +18,7 @@
 #include <nvsdk_ngx_helpers.h>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <wrl/client.h>
 
@@ -28,6 +29,13 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "hooks/fsr_sr.hpp"
+#ifdef WD_DXR_LAB
+#include "hooks/dxr_probe.hpp"
+#include "hooks/dxr_vehicle_stream.hpp"
+#include "hooks/dxr_mask_trace.hpp"
+#include "hooks/dxr_contact.hpp"
+#include "mem/signatures.hpp"
+#endif
 #include "hooks/hbao_jitter.hpp"
 #include "hooks/hooks.hpp"
 #include "hooks/proxy_present.hpp"
@@ -251,6 +259,14 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         };
 
         struct SizedObjects {
+#ifdef WD_DXR_LAB
+            dxr_lab::NativeSun sun;
+            dxr_lab::MaskTrace maskTrace;
+            dxr_lab::DirectCasters shadows;
+            dxr_lab::GeometryProbe geometry;
+            dxr_lab::VehicleStream vehicles;
+            bool vehicleFailed {};
+#endif
             UINT                              width        = 0;
             UINT                              height       = 0;
             UINT                              target_w     = 0;
@@ -343,6 +359,15 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         std::atomic<void *> g_velocity_handle {nullptr};
         std::atomic<void *> g_depth_handle {nullptr};
         mem::MidHook        g_velocity_gate;
+#ifdef WD_DXR_LAB
+        mem::MidHook g_light_data;
+        struct CaptureSun {
+            static constexpr std::string_view name = "DxrDirectionalLight";
+            static void operator()(mem::Registers &r) {
+                dxr_lab::game_light.capture(r.r9, r.r8);
+            }
+        };
+#endif
 
         auto wants_scene_resolve(Selection selection, bool changing) -> bool {
             return selection.method != Upscaler::off && (!g_failed.load() || changing);
@@ -750,6 +775,9 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         void release_sized() {
+#ifdef WD_DXR_LAB
+            g_sized.shadows.timing.finish();
+#endif
             g_sized = SizedObjects {};
         }
 
@@ -1666,10 +1694,301 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
             return true;
         }
 
+#ifdef WD_DXR_LAB
+        std::atomic<ID3D11DeviceContext *> g_sun_context {};
+        std::atomic<bool> g_trace_mask {};
+        unsigned                           g_sun_misses = 0;
+        bool                               g_sun_tagged = false;
+        std::atomic<unsigned>              g_sun_draws {};
+        std::atomic<unsigned>              g_sun_other {};
+        std::atomic<bool>                  g_filter_depth {};
+        std::atomic<bool>                  g_probe_geometry {};
+        std::atomic<bool>                  g_capture_vehicles {};
+
+        template<class Action>
+        void probe_geometry(Action action) {
+            auto &geometry = g_sized.geometry;
+            try {
+                action(geometry);
+            } catch (...) {
+                geometry.disabled = true;
+                geometry.recording = false;
+                log::get()->warn("DXR lab: geometry sampling disabled; keeping native dynamic shadows");
+            }
+            g_probe_geometry.store(geometry.recording, std::memory_order_relaxed);
+        }
+
+        void log_sun_frame_time() {
+            static ULONGLONG start = 0, last = 0;
+            static int       mode   = -1;
+            static UINT      frames = 0;
+            const auto       now    = GetTickCount64();
+            if (mode != dxr_lab::mode || now - last > 500) {
+                mode   = dxr_lab::mode;
+                start  = now;
+                frames = 0;
+            } else if (now - start >= 2000) {
+                ++frames;
+                const double ms = double(now - start) / frames;
+                log::get()->info("DXR lab: {} base frames {:.2f} ms ({:.1f} fps)",
+                                 dxr_lab::mode_name(mode),
+                                 ms,
+                                 1000 / ms);
+                start  = now;
+                frames = 0;
+            } else {
+                ++frames;
+            }
+            last=now;
+        }
+
+        template<class Draw>
+        bool sunlight(ID3D11DeviceContext *ctx,
+                      std::size_t          index,
+                      UINT                 count,
+                      dxr_lab::Batch       batch,
+                      UINT                 instances,
+                      Draw                 original) {
+            auto *expected = g_sun_context.load(std::memory_order_relaxed);
+            if (!expected)
+                return false;
+            // Deferred contexts do not support state getters. Never dispatch
+            // immediate work against a command list still being recorded.
+            if (ctx != expected && ctx->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
+                if (!g_sun_other.fetch_or(1))
+                    log::get()->info("DXR lab: observed deferred-context draws");
+                return false;
+            }
+            if (ctx == expected)
+                ++g_sun_draws;
+            if (ctx == expected && batch.instances && g_probe_geometry.load(std::memory_order_relaxed)) {
+                const std::unique_lock lock(g_mutex, std::try_to_lock);
+                if (lock && ctx == g_sun_context.load())
+                    probe_geometry([&](auto &probe) { probe.observe(ctx, batch, original); });
+            }
+            if (ctx == expected && g_filter_depth.load(std::memory_order_relaxed)) {
+                const std::unique_lock lock(g_mutex, std::try_to_lock);
+                if (lock && ctx == g_sun_context.load()) {
+                    auto &shadows = g_sized.shadows;
+                    if (g_capture_vehicles.load(std::memory_order_relaxed)) {
+                        try {
+                            g_sized.vehicles.observeAtlas(shadows, static_cast<UINT>(index), count, instances);
+                            if (batch.instances && g_sized.vehicles.replace(shadows, batch, original))
+                                return true;
+                        } catch (...) {
+                            g_sized.vehicles.reset();
+                            g_sized.vehicleFailed = true;
+                            g_capture_vehicles.store(false);
+                            log::get()->warn("DXR lab: vehicle capture failed, keeping native vehicles");
+                        }
+                    }
+                    try {
+                        if (batch.instances && shadows.depth(batch, original))
+                            return true;
+                    } catch (...) {
+                        shadows.reset();
+                        shadows.disabled = true;
+                        log::get()->warn(
+                            "DXR lab: direct filter unavailable; keeping native casters");
+                    }
+                }
+            }
+            ComPtr<ID3D11PixelShader> shader;
+            ctx->PSGetShader(&shader, nullptr, nullptr);
+            dxr_lab::LightingSlots slots {};
+            UINT                   bytes = sizeof(slots);
+            if (!shader || FAILED(shader->GetPrivateData(dxr_lab::lighting_id, &bytes, &slots)) ||
+                bytes != sizeof(slots)) {
+                if (shader && ctx == expected && g_trace_mask.load(std::memory_order_relaxed)) {
+                    const std::unique_lock lock(g_mutex, std::try_to_lock);
+                    auto &trace = g_sized.maskTrace;
+                    if (lock && ctx == g_sun_context.load() && trace.writesLast(ctx)) {
+                        original();
+                        log::get()->info("DXR lab: extra mask writer PS {} draw {} count {}",
+                                         static_cast<void *>(shader.Get()), index, count);
+                        trace.copy(ctx, trace.lastOutput.Get(), "extra-writer", trace.lastChannel);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (slots.path == dxr_lab::SunPath::blur) {
+                if (ctx == expected) {
+                    const std::unique_lock lock(g_mutex, std::try_to_lock);
+                    if (lock && ctx == g_sun_context.load() && dxr_lab::maskSequence.active &&
+                        g_sized.shadows.armed)
+                        return g_sized.maskTrace.blur(ctx, slots.probe, original);
+                }
+                return false;
+            }
+            if (slots.path == dxr_lab::SunPath::producer && ctx == expected) {
+                const std::unique_lock lock(g_mutex, std::try_to_lock);
+                if (lock && ctx == g_sun_context.load()) {
+                    auto &shadows = g_sized.shadows;
+                    if (shadows.armed) {
+                        if (!shadows.atlas)
+                            return false;
+                        ComPtr<ID3D11ShaderResourceView> input;
+                        ctx->PSGetShaderResources(slots.probe, 1, &input);
+                        if (!input)
+                            return false;
+                        ComPtr<ID3D11Resource> source, atlas;
+                        input->GetResource(&source);
+                        shadows.atlas->GetResource(&atlas);
+                        if (source != atlas)
+                            return false;
+                        g_filter_depth.store(false, std::memory_order_relaxed);
+                    }
+                    shadows.timing.mark(ctx, 2);
+                    if (shadows.armed && dxr_lab::mode != dxr_lab::off) {
+                        auto &trace = g_sized.maskTrace;
+                        ComPtr<ID3D11PixelShader> alternate;
+                        UINT length = sizeof(ID3D11PixelShader *);
+                        const bool applied = SUCCEEDED(shader->GetPrivateData(dxr_lab::contactId, &length,
+                                                             alternate.GetAddressOf())) && alternate;
+                        if (applied) {
+                            ctx->PSSetShader(alternate.Get(), nullptr, 0);
+                            original();
+                            ctx->PSSetShader(shader.Get(), nullptr, 0);
+                        }
+                        if (trace.recording) {
+                            if (!applied)
+                                original();
+                            log::get()->info("DXR lab: traced producer {} bytes t{} contact bypass={}",
+                                             slots.size, slots.probe, applied);
+                            trace.output(ctx, true);
+                            g_trace_mask.store(true, std::memory_order_relaxed);
+                            return true;
+                        }
+                        return applied;
+                    }
+                }
+                return false;
+            }
+            constexpr std::array                     names {"DrawIndexed",
+                                                            "Draw",
+                                                            "DrawIndexedInstanced",
+                                                            "DrawInstanced"};
+            static thread_local std::array<UINT, 32> seen {};
+            static thread_local unsigned             used = 0;
+            if (used < seen.size() &&
+                std::find(seen.begin(), seen.end(), slots.size) == seen.end()) {
+                seen[used++] = slots.size;
+                log::get()->info("DXR lab: {} bytes ({}) {} count {} on {} immediate context, "
+                                 "probe t{}, depth t{}, screen b{}",
+                                 slots.size,
+                                 slots.path == dxr_lab::SunPath::probeAlpha     ? "probe alpha"
+                                 : slots.path == dxr_lab::SunPath::inlineShadow ? "inline CSM"
+                                                                                : "other lighting",
+                                 names[index],
+                                 count,
+                                 ctx == expected ? "resolve" : "other",
+                                 slots.probe,
+                                 slots.depth,
+                                 slots.screen);
+            }
+            if (ctx != expected || slots.path != dxr_lab::SunPath::probeAlpha)
+                return false;
+            const std::unique_lock lock(g_mutex, std::try_to_lock);
+            if (!lock || ctx != g_sun_context.load() || g_method != Upscaler::dlss ||
+                g_mode.factor != 1 || !g_sized.depth || dxr_lab::failed)
+                return false;
+            g_sun_tagged                       = true;
+            g_filter_depth.store(false, std::memory_order_relaxed);
+            const UINT                       w = g_sized.width, h = g_sized.height;
+            ComPtr<ID3D11DeviceContext1>     context;
+            ComPtr<ID3D11ShaderResourceView> probe, depth;
+            ctx->PSGetShaderResources(slots.probe, 1, &probe);
+            ctx->PSGetShaderResources(slots.depth, 1, &depth);
+            if (FAILED(ctx->QueryInterface(IID_PPV_ARGS(&context))) ||
+                !dimensions(probe.Get(), w, h) || !dimensions(depth.Get(), w, h))
+                return false;
+            D3D11_SHADER_RESOURCE_VIEW_DESC p {}, z {};
+            probe->GetDesc(&p);
+            depth->GetDesc(&z);
+            D3D11_VIEWPORT vp {};
+            UINT           n = 1;
+            ctx->RSGetViewports(&n, &vp);
+            static bool described = false;
+            if (!described) {
+                log::get()->info(
+                    "DXR lab: sun viewport {}x{}, probe format {} dim {}, depth format {} dim {}",
+                    vp.Width,
+                    vp.Height,
+                    UINT(p.Format),
+                    UINT(p.ViewDimension),
+                    UINT(z.Format),
+                    UINT(z.ViewDimension));
+                described = true;
+            }
+            if (n != 1 || vp.Width != w || vp.Height != h || vp.TopLeftX || vp.TopLeftY ||
+                p.ViewDimension != D3D11_SRV_DIMENSION_TEXTURE2D ||
+                z.ViewDimension != D3D11_SRV_DIMENSION_TEXTURE2D ||
+                p.Format != DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                z.Format != DXGI_FORMAT_R24_UNORM_X8_TYPELESS || p.Texture2D.MostDetailedMip ||
+                z.Texture2D.MostDetailedMip)
+                return false;
+            auto &sun = g_sized.sun;
+            if (!sun.prepare) {
+                try {
+                    sun.init(g_dev.device.Get(), w, h);
+                } catch (HRESULT hr) {
+                    log::get()->warn("DXR lab: native sun setup failed ({:#x})", unsigned(hr));
+                    sun             = {};
+                    dxr_lab::failed = true;
+                    return false;
+                }
+                log::get()->info("DXR lab: matched {}x{} deferred sun draw", w, h);
+            }
+            ComPtr<ID3D11Resource> source;
+            probe->GetResource(&source);
+            auto &trace = g_sized.maskTrace;
+            if (trace.recording) {
+                trace.observe(ctx, probe.Get(), "deferred-in", 3);
+                trace.captured = dxr_lab::maskSequence.serial;
+                trace.recording = false;
+                g_trace_mask.store(false, std::memory_order_relaxed);
+            }
+            auto &shadows = g_sized.shadows;
+            shadows.timing.mark(ctx, 3);
+            ctx->CopySubresourceRegion(sun.probe.Get(), 0, 0, 0, 0, source.Get(), 0, nullptr);
+            auto &vehicles = g_sized.vehicles;
+            UINT vertices = g_capture_vehicles.exchange(false) ? vehicles.finish(ctx) : 0;
+            if (!sun.dispatch(context.Get(), depth.Get(), w, h, g_self, slots.screen,
+                              vehicles.positions(), vertices, &vehicles.batches))
+                return false;
+            shadows.timing.mark(ctx, 4);
+            shadows.timing.vehicleWork(vertices, sun.usedDedup, dxr_lab::showVehicleHits,
+                                       dxr_lab::vehicleKnockout);
+            if (g_sized.geometry.recording)
+                probe_geometry([&](auto &probeData) {
+                    probeData.submit(ctx, depth.Get(), sun.depth.Get());
+                });
+            sun.report(ctx, source.Get(), w, h);
+            g_sun_misses = 0;
+            ctx->PSSetShaderResources(slots.probe, 1, sun.lighting.GetAddressOf());
+            original();
+            ctx->PSSetShaderResources(slots.probe, 1, probe.GetAddressOf());
+            return true;
+        }
+#endif
+
         template<std::size_t Index, class... Args>
         void draw(ID3D11DeviceContext *ctx, UINT count, Args... args) {
             const auto original =
                 g_draws[Index].original<void (*)(ID3D11DeviceContext *, UINT, Args...)>();
+#ifdef WD_DXR_LAB
+            dxr_lab::Batch batch {};
+            if constexpr (Index == 2)
+                batch = {count, args...};
+            if constexpr (Index == 0)
+                batch = {count, 1, args..., 0};
+            UINT instances = 1;
+            if constexpr (Index == 2 || Index == 3)
+                instances = std::get<0>(std::tie(args...));
+            if (sunlight(ctx, Index, count, batch, instances, [&] { original(ctx, count, args...); }))
+                return;
+#endif
             if (ctx == g_waiting.load(std::memory_order_relaxed)) {
                 const std::scoped_lock lock(g_mutex);
                 if (ctx == g_waiting.load() &&
@@ -1685,24 +2004,21 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                    (g_dev.cs_composite || compile("cs_composite", g_dev.cs_composite));
         }
 
+        auto install_draw_hooks(ID3D11DeviceContext *ctx) -> bool {
+            auto **vt = *reinterpret_cast<void ***>(ctx);
+            auto arm = [&](std::size_t index, int slot, auto detour) {
+                return g_draws[index] ||
+                       mem::arm_inline(g_draws[index], vt[slot], reinterpret_cast<void *>(detour));
+            };
+            return arm(0, 12, &draw<0, UINT, INT>) && arm(1, 13, &draw<1, UINT>) &&
+                   arm(2, 20, &draw<2, UINT, UINT, INT, UINT>) &&
+                   arm(3, 21, &draw<3, UINT, UINT, UINT>);
+        }
+
         auto install_draws(ID3D11DeviceContext *ctx) -> bool {
-            if (g_draws[0])
-                return true;
             if (!ensure_draw_shaders())
                 return false;
-            auto **vt = *reinterpret_cast<void ***>(ctx);
-            // DrawIndexed, Draw, DrawIndexedInstanced, DrawInstanced.
-            return (mem::arm_inline(g_draws[0],
-                                    vt[12],
-                                    reinterpret_cast<void *>(&draw<0, UINT, INT>)) &&
-                    mem::arm_inline(g_draws[1], vt[13], reinterpret_cast<void *>(&draw<1, UINT>)) &&
-                    mem::arm_inline(g_draws[2],
-                                    vt[20],
-                                    reinterpret_cast<void *>(&draw<2, UINT, UINT, INT, UINT>)) &&
-                    mem::arm_inline(g_draws[3],
-                                    vt[21],
-                                    reinterpret_cast<void *>(&draw<3, UINT, UINT, UINT>))) ||
-                   fail("could not hook the output scaling draw");
+            return install_draw_hooks(ctx) || fail("could not hook the output scaling draw");
         }
 
         // TXAA's resolve, run with DLAA instead. With inputs_only (DLAA off) it
@@ -2139,8 +2455,67 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
                 g_have_last    = true;
                 return true;
             }
+#ifdef WD_DXR_LAB
+            // Both modes filter the same building instances upstream so the
+            // comparison changes only the angular sampling of the sun.
+            g_sized.shadows.timing.finish();
+            g_trace_mask.store(false, std::memory_order_relaxed);
+            const bool arm_sun = g_method == Upscaler::dlss && far_depth(mvp_current) >= 0;
+            g_probe_geometry.store(false, std::memory_order_relaxed);
+            g_capture_vehicles.store(false, std::memory_order_relaxed);
+            if (arm_sun)
+                log_sun_frame_time();
+            g_filter_depth.store(false, std::memory_order_relaxed);
+            if (g_sized.shadows.armed)
+                g_sized.shadows.report_frame();
+            g_sized.shadows.reset();
+            if (!g_sun_context.exchange(nullptr)) {
+                g_sun_misses = 0;
+                g_sun_tagged = false;
+                g_sun_draws.store(0);
+            }
+            if (arm_sun) {
+                dxr_lab::update_mode();
+                g_sized.maskTrace.begin(ctx);
+                g_sized.shadows.timing.begin(ctx, dxr_lab::mode);
+            }
+#endif
             if (!evaluate(ctx, jitter_x, jitter_y, reset))
                 return false;
+#ifdef WD_DXR_LAB
+            if (arm_sun && dxr_lab::mode != dxr_lab::off && !dxr_lab::failed) {
+                if (install_draw_hooks(ctx)) {
+                    dxr_lab::Constants camera {};
+                    if (!g_sun_misses && g_sized.sun.can_filter()) {
+                        if (dxr_lab::dynamicEnabled() && !g_sized.vehicleFailed && g_sized.sun.pack &&
+                            dxr_lab::active && dxr_lab::active->vehicles.vertices()) {
+                            g_sized.vehicles.begin(ctx, w, h);
+                            g_capture_vehicles.store(true, std::memory_order_relaxed);
+                        }
+                        probe_geometry([&](auto &probe) { probe.begin(ctx, w, h); });
+                    }
+                    if (!g_sun_misses && g_sized.sun.can_filter() &&
+                        dxr_lab::camera(mvp_current, camera)) {
+                        try {
+                            g_sized.shadows.prepare(ctx, w, h, camera);
+                            g_filter_depth.store(g_sized.shadows.armed, std::memory_order_relaxed);
+                        } catch (...) {
+                            g_sized.shadows.disabled=true;
+                            log::get()->warn("DXR lab: caster filtering unsupported; using original probe");
+                        }
+                    }
+                    g_sun_context.store(ctx);
+                    if (++g_sun_misses == 120)
+                        log::get()->warn("DXR lab: no native integration in 120 frames ({} draws, {})",
+                                         g_sun_draws.load(),
+                                         g_sun_tagged ? "incompatible draw inputs"
+                                                      : "no tagged immediate sun draw");
+                } else {
+                    log::get()->warn("DXR lab: could not hook deferred Draw; keeping native sun");
+                    dxr_lab::failed = true;
+                }
+            }
+#endif
 
             ctx->CopySubresourceRegion(dst_tex.Get(),
                                        dst_sub,
@@ -2161,6 +2536,11 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
 
         void reset_resolve() {
+#ifdef WD_DXR_LAB
+            g_sun_context.store(nullptr);
+            dxr_lab::game_light.clear();
+            dxr_lab::shutdown();
+#endif
             g_waiting.store(nullptr);
             g_pending = {};
             g_announced = false;
@@ -2501,6 +2881,28 @@ void cs_depth_ms(uint3 id : SV_DispatchThreadID) {
         }
         if (!g_velocity_gate)
             log::get()->warn("Upscaling: velocity hook unavailable, using game motion settings");
+#ifdef WD_DXR_LAB
+        // LightData writer, before mov r12,r9. The engine copies r8+14h..1Ch
+        // into LightDirection at rdi+100h. r9+8 identifies directional lights.
+        auto light = patterns::find_unique(
+            "DXR_LIGHT_DATA",
+            "4D 8B E1 49 09 02 41 8B 40 08 89 87 E0 00 00 00 41 8B 40 0C 89 87 E4 00 00 00 "
+            "41 8B 40 10 89 87 E8 00 00 00 48 0F BF 87 F0 00 00 00 0F B6 8F F2 00 00 00 "
+            "48 2B D0 8B C3 48 D3 E0 48 09 02 41 8B 40 14 48 8D 97 10 01 00 00 89 87 00 01 "
+            "00 00 41 8B 40 18 89 87 04 01 00 00 41 8B 40 1C 89 87 08 01 00 00",
+            0);
+        if (light) {
+            auto hook = mem::make_hook<CaptureSun>(*light);
+            if (hook) {
+                g_light_data = std::move(*hook);
+                log::get()->info("DXR lab: game directional light hook installed");
+            } else {
+                log::get()->warn("DXR lab: light hook unavailable: {}", hook.error());
+            }
+        } else {
+            log::get()->warn("DXR lab: {}", light.error());
+        }
+#endif
         // All three are needed: setup also builds the FireUi camera, which
         // must stay unjittered. A missing hook leaves DLAA unjittered.
         const bool hbao_ready = hbao_jitter::install(&jitter_wanted);

@@ -32,13 +32,13 @@
 
 ## Installation & Config
 
-Place `WD_TonkaPatch.asi`, `WD_TonkaPatch.ini`, the included DLLs and the `streamline` folder beside the game's executable.
+Place `WD_TonkaPatch.asi`, `WD_TonkaPatch.ini` and the included DLLs beside the game's executable.
 
 Configure settings in `WD_TonkaPatch.ini`.
 
 ## Building
 
-Requires CMake 3.28 or newer, Git, and Visual Studio 2026 with the C++ tools, Windows SDK and Clang (ClangCL) components.
+Requires CMake 4.2 or newer, Git, and Visual Studio 2026 with the C++ tools, Windows SDK and Clang (ClangCL) components.
 
 ```powershell
 cmake --preset windows-x64-release
