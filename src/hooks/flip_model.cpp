@@ -23,6 +23,7 @@
 #include "logger.hpp" // IWYU pragma: keep
 
 #include "early/early.hpp"
+#include "hooks/borderless.hpp"
 #include "hooks/frame_stats.hpp"
 #include "hooks/hooks.hpp"
 #include "hooks/proxy_present.hpp"
@@ -310,6 +311,12 @@ namespace hooks {
             if (t_in_create != 0 || desc == nullptr || out == nullptr) {
                 return g_create_swap_chain(f, dev, desc, out);
             }
+            if (!g_settings.enabled) {
+                const auto hr = g_create_swap_chain(f, dev, desc, out);
+                if (SUCCEEDED(hr) && *out)
+                    hook_swap_chain(*out);
+                return hr;
+            }
             ++t_in_create;
             log::get()->info(
                 "FlipModel: game asked for {}, {} buffers, {}x{} format {}, MSAA {}, windowed {}, flags 0x{:X}",
@@ -384,6 +391,12 @@ namespace hooks {
                                                            IDXGISwapChain1 **out) -> HRESULT {
             if (t_in_create != 0 || desc == nullptr || out == nullptr) {
                 return g_create_swap_chain_hwnd(f, dev, hwnd, desc, fs, output, out);
+            }
+            if (!g_settings.enabled) {
+                const auto hr = g_create_swap_chain_hwnd(f, dev, hwnd, desc, fs, output, out);
+                if (SUCCEEDED(hr) && *out)
+                    hook_swap_chain(*out);
+                return hr;
             }
             ++t_in_create;
             log::get()->info(
@@ -500,12 +513,49 @@ namespace hooks {
         template<typename Call>
         auto do_present_inner(IDXGISwapChain *sc, UINT sync, UINT flags, Call &&call) -> HRESULT;
 
+        constexpr GUID fitted_window {
+            0x7839448c, 0x17bc, 0x4953, {0xb8, 0x4b, 0x5d, 0x37, 0xdf, 0x15, 0x86, 0xd8}};
+
+        void fit_borderless(IDXGISwapChain *sc) {
+            // WD can apply the window style and position after chain creation.
+            // Recheck occasionally for mode changes, monitor moves and restores.
+            static thread_local ULONGLONG next = 0;
+            const auto now = GetTickCount64();
+            if (now < next)
+                return;
+            next = now + 500;
+            DXGI_SWAP_CHAIN_DESC d {};
+            BOOL exclusive = FALSE;
+            if (FAILED(sc->GetDesc(&d)) || !d.Windowed ||
+                FAILED(sc->GetFullscreenState(&exclusive, nullptr)) || exclusive)
+                return;
+            // Our GetDesc reports the real game HWND even with frame generation.
+            RECT before {}, target {};
+            if (!borderless::bounds(d.OutputWindow, before, target))
+                return;
+            // WM_SIZE may synchronously trigger ResizeBuffers(0,0). Tag the
+            // chain first, without holding our state lock across window calls.
+            sc->SetPrivateData(fitted_window, sizeof(HWND), &d.OutputWindow);
+            if (!borderless::expand(d.OutputWindow, target)) {
+                sc->SetPrivateData(fitted_window, 0, nullptr);
+                return;
+            }
+            log::get()->info("Borderless: window {}x{} -> {}x{} at {},{}; buffers {}x{}",
+                             before.right - before.left, before.bottom - before.top,
+                             target.right - target.left, target.bottom - target.top,
+                             target.left, target.top, d.BufferDesc.Width, d.BufferDesc.Height);
+        }
+
         template<typename Call>
         auto do_present(IDXGISwapChain *sc, UINT sync, UINT flags, Call &&call) -> HRESULT {
             if (proxy_present::bypass(sc)) {
                 return call(sync, flags); // our D3D12 swap chain, or DLSS-G presenting on it
             }
             const bool test = (flags & DXGI_PRESENT_TEST) != 0;
+            if (!test)
+                fit_borderless(sc);
+            if (!g_settings.enabled)
+                return call(sync, flags);
             if (!test) {
                 frame_stats::present_begin();
             }
@@ -702,6 +752,18 @@ namespace hooks {
                         it->second.game_format = fmt;
                     }
                     it->second.game_flags = flags;
+                }
+            }
+            if (!w || !h) {
+                HWND window = nullptr;
+                UINT bytes = sizeof(window);
+                DXGI_SWAP_CHAIN_DESC d {};
+                if (SUCCEEDED(sc->GetPrivateData(fitted_window, &bytes, &window)) &&
+                    borderless::eligible(window) && SUCCEEDED(sc->GetDesc(&d)) && d.Windowed) {
+                    if (!w)
+                        w = d.BufferDesc.Width;
+                    if (!h)
+                        h = d.BufferDesc.Height;
                 }
             }
             if (!known) {
@@ -988,7 +1050,7 @@ namespace early {
 
     void install_flip_model(const FlipModelSettings &settings) {
         hooks::g_settings             = settings;
-        flip_model_state().configured = true;
+        flip_model_state().configured = settings.enabled;
         flip_model_state().frame_generation = settings.frame_generation;
         flip_model_state().requested = settings.frame_generation;
         if (HANDLE t = CreateThread(nullptr, 0, &hooks::wait_for_dxgi, nullptr, 0, nullptr)) {

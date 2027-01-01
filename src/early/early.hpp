@@ -17,6 +17,7 @@ namespace early {
 
     enum class FrameGeneration { off, dlss, fsr, xess };
     struct FlipModelSettings {
+        bool enabled        = true;
         bool allow_tearing  = true;
         int  buffer_count   = 0;
         bool rebind_targets = true;

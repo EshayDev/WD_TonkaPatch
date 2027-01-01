@@ -248,8 +248,11 @@ namespace init {
         if (get_bool("Anisotropic Filtering", "Enabled", "true")) {
             early::install_anisotropic_filtering();
         }
-        if (get_bool("Flip Model", "Enabled", "true")) {
+        const bool use_flip = get_bool("Flip Model", "Enabled", "true");
+        // Borderless sizing uses the factory hooks even on the legacy presentation path.
+        {
             early::FlipModelSettings flip;
+            flip.enabled = use_flip;
             flip.allow_tearing = get_bool("Flip Model", "AllowTearing", "true");
             flip.buffer_count =
                 hooks::default_parser<int> {}(value("Flip Model", "BufferCount", "0"));
@@ -257,7 +260,8 @@ namespace init {
             // Old INIs selected DLSS-G with Enabled=true. An explicit Mode wins.
             const auto mode = value("Frame Generation", "Mode",
                                     get_bool("Frame Generation", "Enabled", "false") ? "DLSS" : "Off");
-            flip.frame_generation = hooks::frame_generation_parser {}(mode);
+            if (use_flip)
+                flip.frame_generation = hooks::frame_generation_parser {}(mode);
             early::install_flip_model(flip);
         }
         if (get_bool("System Detection", "Enabled", "true")) {
