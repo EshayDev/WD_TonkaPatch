@@ -6,6 +6,7 @@
 - Correctly map the game's 5.1 audio to stereo and 7.1 outputs.
 - Fix missing audio on S/PDIF and Dolby/DTS digital outputs.
 - Enable flip-model borderless presentation for VRR and uncapped framerates.
+- Fill the screen in borderless mode at lower game resolutions.
 - Upscale or apply native resolution anti-aliasing with NVIDIA DLSS, AMD FSR or Intel XeSS.
 - Generate additional frames with NVIDIA DLSS, AMD FSR or Intel XeSS Frame Generation.
 - Adjust HBAO+ intensity.
